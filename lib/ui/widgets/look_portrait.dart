@@ -22,6 +22,13 @@ class LookPortrait extends StatelessWidget {
   /// Face only, for round thumbnails.
   static const faceViewport = Rect.fromLTWH(70, 150, 250, 250);
 
+  /// Head, for the tall narrow pictures of the look list.
+  static const rowViewport = Rect.fromLTWH(60, 112, 270, 322);
+
+  /// Head with room around it, for the wide picture at the top of a
+  /// look's page.
+  static const heroViewport = Rect.fromLTWH(-70, 62, 530, 364);
+
   final Look look;
   final Rect viewport;
 

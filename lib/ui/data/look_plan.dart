@@ -31,6 +31,16 @@ List<ProductCategory> missingCategories(
 ) =>
     {for (final step in missingSteps(look, products)) step.category}.toList();
 
+/// Index of the step to do once the first [done] steps of [look] are
+/// finished: the first step from there that the user has a product for.
+/// Null when none is left.
+int? nextStepIndex(Look look, List<UserProduct> products, int done) {
+  for (var i = done < 0 ? 0 : done; i < look.steps.length; i++) {
+    if (productForStep(look.steps[i], products) != null) return i;
+  }
+  return null;
+}
+
 /// About how long [look] takes, in whole minutes, from the steps that have
 /// an estimate; null when none has.
 int? estimatedMinutes(Look look) {

@@ -8,6 +8,12 @@ import 'glow_colors.dart';
 const glowSerif = 'serif';
 const glowSerifFallback = ['Noto Serif', 'Georgia'];
 
+/// Soft shadow under white cards.
+const glowCardShadow = [
+  BoxShadow(color: Color(0x0D261D1A), blurRadius: 2, offset: Offset(0, 1)),
+  BoxShadow(color: Color(0x0F261D1A), blurRadius: 20, offset: Offset(0, 8)),
+];
+
 ThemeData buildGlowTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: GlowColors.primary,

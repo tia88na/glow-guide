@@ -23,6 +23,18 @@ enum GlowIconShape {
   /// Arrow to the right: continue.
   arrowForward,
 
+  /// Arrow to the left: back.
+  arrowBack,
+
+  /// Clock: how long something takes.
+  clock,
+
+  /// Bulleted list: number of steps.
+  steps,
+
+  /// Three rising bars: difficulty.
+  difficulty,
+
   /// Tick: the chosen option.
   check,
 
@@ -175,6 +187,39 @@ Path _buildPath(GlowIconShape shape) {
         ..moveTo(13, 6)
         ..lineTo(19, 12)
         ..lineTo(13, 18);
+    case GlowIconShape.arrowBack:
+      return Path()
+        ..moveTo(19, 12)
+        ..lineTo(5, 12)
+        ..moveTo(11, 18)
+        ..lineTo(5, 12)
+        ..lineTo(11, 6);
+    case GlowIconShape.clock:
+      return Path()
+        ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 8.5))
+        ..moveTo(12, 7.5)
+        ..lineTo(12, 12)
+        ..lineTo(15, 14);
+    case GlowIconShape.steps:
+      // Three lines with a dot before each; a near-zero line with round
+      // ends draws the dot.
+      final path = Path();
+      for (final y in [6.0, 12.0, 18.0]) {
+        path
+          ..moveTo(9, y)
+          ..lineTo(20, y)
+          ..moveTo(4.5, y)
+          ..lineTo(4.51, y);
+      }
+      return path;
+    case GlowIconShape.difficulty:
+      return Path()
+        ..moveTo(5, 19)
+        ..lineTo(5, 15)
+        ..moveTo(12, 19)
+        ..lineTo(12, 10)
+        ..moveTo(19, 19)
+        ..lineTo(19, 5);
     case GlowIconShape.check:
       return Path()
         ..moveTo(5, 12.5)

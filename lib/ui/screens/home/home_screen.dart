@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,10 +5,13 @@ import '../../../models/look.dart';
 import '../../data/labels.dart';
 import '../../data/look_plan.dart';
 import '../../data/look_progress.dart';
+import '../../data/look_text.dart';
 import '../../theme/glow_colors.dart';
+import '../../theme/glow_theme.dart';
 import '../../theme/system_bars.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/glow_nav_bar.dart';
+import '../../widgets/look_pills.dart';
 import '../../widgets/look_portrait.dart';
 
 /// The main screen: where the user left off, two shortcuts, and the looks,
@@ -66,24 +67,15 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final progress = this.progress;
-    // The bar floats 20 above the bottom edge, or just above the system's
-    // gesture or button bar where that is taller.
-    final barBottom =
-        math.max(20.0, MediaQuery.paddingOf(context).bottom + 8);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: glowLightSystemBars,
       child: Scaffold(
-        // The page runs on behind the floating bar. The bar sits in the
-        // scaffold's bottom slot rather than over the page, so messages
-        // (snack bars) open above it instead of covering it.
+        // The page runs on behind the floating bar.
         extendBody: true,
-        bottomNavigationBar: Padding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, barBottom),
-          child: GlowNavBar(
-            selected: GlowTab.home,
-            onSelected: onTabSelected,
-          ),
+        bottomNavigationBar: GlowFloatingNavBar(
+          selected: GlowTab.home,
+          onSelected: onTabSelected,
         ),
         body: SafeArea(
           bottom: false,
@@ -302,7 +294,7 @@ class _ResumeCard extends StatelessWidget {
               Expanded(child: _ProgressTrack(fraction: progress.fraction)),
               const SizedBox(width: 10),
               Text(
-                '${progress.doneSteps}/${look.stepCount}${_nbsp}adım',
+                '${progress.doneSteps}/${look.stepCount}${nbsp}adım',
                 style: text.labelMedium?.copyWith(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -456,14 +448,6 @@ class _LookGrid extends StatelessWidget {
   }
 }
 
-/// No-break space: keeps a number and its unit on one line.
-const _nbsp = ' ';
-
-const _cardShadow = [
-  BoxShadow(color: Color(0x0D261D1A), blurRadius: 2, offset: Offset(0, 1)),
-  BoxShadow(color: Color(0x0F261D1A), blurRadius: 20, offset: Offset(0, 8)),
-];
-
 /// A look: the face wearing it, whether the user's products are enough,
 /// its name and how long it takes.
 class _LookCard extends StatelessWidget {
@@ -479,33 +463,17 @@ class _LookCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final minutes = estimatedMinutes(look);
-    // A number stays on the line of its unit ("9 dk"), joined by a
-    // no-break space.
-    final facts = [
-      look.difficulty.label,
-      '${look.stepCount}${_nbsp}adım',
-      if (minutes != null) '$minutes${_nbsp}dk',
-    ].join(' · ');
-    final spokenFacts = [
-      look.difficulty.label,
-      '${look.stepCount} adım',
-      if (minutes != null) '$minutes dakika',
-    ].join(', ');
-    final readiness = missing.isEmpty
-        ? 'Ürünlerin hazır'
-        : '${missing.length} ürün eksik: '
-            '${missing.map((category) => category.label).join(', ')}';
 
     return Semantics(
       button: true,
-      label: [look.name, spokenFacts, readiness].join('. '),
+      label: [look.name, lookFactsSpoken(look), readinessText(missing)]
+          .join('. '),
       excludeSemantics: true,
       onTap: onTap,
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          boxShadow: _cardShadow,
+          boxShadow: glowCardShadow,
         ),
         child: Material(
           color: GlowColors.surface,
@@ -528,7 +496,7 @@ class _LookCard extends StatelessWidget {
                         right: 8,
                         child: Align(
                           alignment: AlignmentDirectional.topStart,
-                          child: _ReadinessPill(missing: missing.length),
+                          child: ReadinessPill(missing: missing.length),
                         ),
                       ),
                     ],
@@ -541,70 +509,13 @@ class _LookCard extends StatelessWidget {
                     children: [
                       Text(look.name, style: text.titleMedium),
                       const SizedBox(height: 2),
-                      Text(facts, style: text.labelMedium),
+                      Text(lookFacts(look), style: text.labelMedium),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "Hazır" with a tick, or how many products are missing.
-class _ReadinessPill extends StatelessWidget {
-  const _ReadinessPill({required this.missing});
-
-  final int missing;
-
-  @override
-  Widget build(BuildContext context) {
-    final ready = missing == 0;
-    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
-          fontSize: 11.5,
-          height: 1.25,
-          fontWeight: FontWeight.w600,
-          color: GlowColors.ink,
-        );
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 5, 9, 5),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (ready)
-              const GlowLineIcon(
-                GlowIconShape.check,
-                size: 13,
-                strokeWidth: 3,
-                color: GlowColors.success,
-              )
-            else
-              const SizedBox.square(
-                dimension: 6,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: GlowColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                ready ? 'Hazır' : '$missing$_nbspürün eksik',
-                style: style,
-              ),
-            ),
-          ],
         ),
       ),
     );

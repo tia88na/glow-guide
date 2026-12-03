@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/glow_colors.dart';
@@ -75,6 +77,33 @@ class GlowNavBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// [GlowNavBar] for a scaffold's bottom slot: 16 from the sides, floating 20
+/// above the bottom edge, or just above the system's gesture or button bar
+/// where that is taller.
+///
+/// Use it with `extendBody: true`. The page then runs on behind the bar, and
+/// the scaffold gives the page a bottom padding as tall as the bar and its
+/// margin, so the end of the page can scroll clear of it. Being in the
+/// bottom slot rather than over the page, the bar also keeps messages (snack
+/// bars) opening above it instead of covering it.
+class GlowFloatingNavBar extends StatelessWidget {
+  const GlowFloatingNavBar({super.key, required this.selected, this.onSelected});
+
+  final GlowTab selected;
+
+  /// Called with the tab tapped, the open one included.
+  final ValueChanged<GlowTab>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = math.max(20.0, MediaQuery.paddingOf(context).bottom + 8);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+      child: GlowNavBar(selected: selected, onSelected: onSelected),
     );
   }
 }
