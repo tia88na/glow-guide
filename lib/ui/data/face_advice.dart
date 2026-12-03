@@ -1,4 +1,5 @@
 import '../../models/look.dart';
+import '../l10n/glow_strings.dart';
 
 /// What a tip is about; the screen picks an icon for each.
 enum AdviceTopic { contour, skin }
@@ -16,63 +17,22 @@ class FaceAdvice {
   final String body;
 }
 
-/// Tips for a face profile, most useful first. Mock text for the UI; the
-/// analysis side can replace this with its own rules.
-List<FaceAdvice> adviceFor(FaceProfile profile) => [
-      _contour(profile.faceShape),
-      _skin(profile.skinType),
+/// Tips for a face profile, most useful first, in [s]'s language. Mock text
+/// for the UI; the analysis side can replace this with its own rules. The
+/// words are in l10n/scan_strings.dart.
+List<FaceAdvice> adviceFor(GlowStrings s, FaceProfile profile) => [
+      _contour(s, profile.faceShape),
+      _skin(s, profile.skinType),
     ];
 
-FaceAdvice _contour(FaceShape shape) {
-  final (lead, body) = switch (shape) {
-    FaceShape.oval => (
-        'Oval yüz.',
-        'Kontürü elmacık altına hafifçe sür; fazlası gerekmez.',
-      ),
-    FaceShape.longOval => (
-        'Uzun oval yüz.',
-        'Kontürü saç çizgisine ve çene ucuna sür; yüz daha kısa görünür.',
-      ),
-    FaceShape.round => (
-        'Yuvarlak yüz.',
-        'Kontürü şakaktan elmacık altına doğru çapraz sür; yüz daha ince '
-            'görünür.',
-      ),
-    FaceShape.square => (
-        'Kare yüz.',
-        'Kontürü çene köşelerine ve şakaklara sür; köşeler yumuşar.',
-      ),
-    FaceShape.heart => (
-        'Kalp yüz.',
-        'Kontürü şakaklara ve alnın iki yanına sür; alın daha dar görünür.',
-      ),
-    FaceShape.diamond => (
-        'Elmas yüz.',
-        'Kontürü elmacık kemiklerinin altına sür; alnın ortasını ve çeneyi '
-            'aydınlat.',
-      ),
-  };
-  return FaceAdvice(topic: AdviceTopic.contour, lead: lead, body: body);
-}
+FaceAdvice _contour(GlowStrings s, FaceShape shape) => FaceAdvice(
+      topic: AdviceTopic.contour,
+      lead: s.scan.contourLead(shape),
+      body: s.scan.contourTip(shape),
+    );
 
-FaceAdvice _skin(SkinType type) {
-  final (lead, body) = switch (type) {
-    SkinType.dry => (
-        'Kuru cilt.',
-        'Pudrayı azalt; allık ve aydınlatıcı krem olsun.',
-      ),
-    SkinType.oily => (
-        'Yağlı cilt.',
-        'İnce bir pudrayla sabitle; toz allık daha uzun kalır.',
-      ),
-    SkinType.combination => (
-        'T bölgen parlak.',
-        'Pudra yalnız burun ve alına; allık krem olsun.',
-      ),
-    SkinType.normal => (
-        'Normal cilt.',
-        'Krem de toz da olur; pudrayı yalnız gerekirse kullan.',
-      ),
-  };
-  return FaceAdvice(topic: AdviceTopic.skin, lead: lead, body: body);
-}
+FaceAdvice _skin(GlowStrings s, SkinType type) => FaceAdvice(
+      topic: AdviceTopic.skin,
+      lead: s.scan.skinLead(type),
+      body: s.scan.skinTip(type),
+    );

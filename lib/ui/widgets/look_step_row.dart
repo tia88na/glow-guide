@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/look.dart';
 import '../data/look_text.dart';
+import '../l10n/glow_strings.dart';
 import '../theme/glow_colors.dart';
 import '../theme/glow_theme.dart';
 import 'dashed_circle.dart';
@@ -46,6 +47,7 @@ class LookStepRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final seconds = step.estimatedSeconds;
     final highlighted =
@@ -65,23 +67,24 @@ class LookStepRow extends StatelessWidget {
       color: highlighted ? GlowColors.ink : GlowColors.inkFaint,
     );
     final spoken = [
-      '$number. adım',
+      s.step.stepNumber(number),
       step.title,
-      if (seconds != null) stepDurationSpoken(seconds),
+      if (seconds != null) stepDurationSpoken(s, seconds),
       switch (state) {
-        LookStepState.done => 'bitti',
-        LookStepState.next => 'sıradaki',
-        LookStepState.current => 'şu an açık',
+        LookStepState.done => s.step.rowDone,
+        LookStepState.next => s.step.rowNext,
+        LookStepState.current => s.step.rowCurrent,
         LookStepState.upcoming => null,
-        LookStepState.noProduct => 'ürünün yok, atlanacak',
+        LookStepState.noProduct => s.step.rowNoProduct,
       },
     ].nonNulls.join(', ');
 
     // With large text the time joins the title's lines instead of keeping a
     // column of its own, so a long word gets the row's width and stays whole.
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final time =
-        seconds == null ? null : Text(stepDuration(seconds), style: timeStyle);
+    final time = seconds == null
+        ? null
+        : Text(stepDuration(s, seconds), style: timeStyle);
 
     Widget row = ConstrainedBox(
       constraints: BoxConstraints(minHeight: highlighted ? 48 : 44),
@@ -99,20 +102,20 @@ class LookStepRow extends StatelessWidget {
                 children: [
                   Text(step.title, style: titleStyle),
                   if (state == LookStepState.next)
-                    const _Tag(
-                      'Sıradaki',
+                    _Tag(
+                      s.step.tagNext,
                       background: GlowColors.blushSoft,
                       foreground: GlowColors.accentDeep,
                     ),
                   if (state == LookStepState.current)
-                    const _Tag(
-                      'Şu an',
+                    _Tag(
+                      s.step.tagCurrent,
                       background: GlowColors.blushSoft,
                       foreground: GlowColors.accentDeep,
                     ),
                   if (state == LookStepState.noProduct)
-                    const _Tag(
-                      'Ürünün yok',
+                    _Tag(
+                      s.step.tagNoProduct,
                       background: GlowColors.divider,
                       foreground: GlowColors.inkSoft,
                     ),

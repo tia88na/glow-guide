@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,13 +8,16 @@ import '../../data/labels.dart';
 import '../../data/look_plan.dart';
 import '../../data/look_progress.dart';
 import '../../data/look_text.dart';
+import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/glow_theme.dart';
 import '../../theme/system_bars.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/glow_nav_bar.dart';
+import '../../widgets/glow_round_button.dart';
 import '../../widgets/look_pills.dart';
 import '../../widgets/look_portrait.dart';
+import '../../widgets/whole_words_text.dart';
 
 /// The main screen: where the user left off, two shortcuts, and the looks,
 /// each drawn on the face. Design B ("Vitrin") on the canvas.
@@ -29,6 +34,7 @@ class HomeScreen extends StatelessWidget {
     this.onOpenLook,
     this.onSeeAllLooks,
     this.onTabSelected,
+    this.onOpenSettings,
   });
 
   final FaceProfile profile;
@@ -61,12 +67,28 @@ class HomeScreen extends StatelessWidget {
   /// A tab of the bottom bar.
   final ValueChanged<GlowTab>? onTabSelected;
 
+  /// The gear next to the greeting. Without it there is no gear.
+  final VoidCallback? onOpenSettings;
+
   static const _shownLooks = 4;
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final progress = this.progress;
+    final onOpenSettings = this.onOpenSettings;
+
+    // The gear is 44 high to tap, taller than the greeting's line at normal
+    // text size. The line keeps its place: the gear reaches into the padding
+    // above it and the gap below, as on the canvas.
+    final greeting = text.headlineMedium!;
+    final greetingLine =
+        MediaQuery.textScalerOf(context).scale(greeting.fontSize!) *
+            (greeting.height ?? 1);
+    final reach = onOpenSettings == null
+        ? 0.0
+        : math.max(0.0, (GlowRoundButton.size - greetingLine) / 2);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: glowLightSystemBars,
@@ -85,15 +107,31 @@ class HomeScreen extends StatelessWidget {
             builder: (context) => SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 20,
-                16,
+                16 - reach,
                 20,
                 MediaQuery.paddingOf(context).bottom + 32,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Merhaba', style: text.headlineMedium),
-                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: WholeWordsText(s.home.hello, style: greeting),
+                      ),
+                      if (onOpenSettings != null) ...[
+                        const SizedBox(width: 12),
+                        GlowRoundButton(
+                          icon: GlowIconShape.settings,
+                          tooltip: s.home.settings,
+                          onPressed: onOpenSettings,
+                          iconSize: 21,
+                          strokeWidth: 1.7,
+                        ),
+                      ],
+                    ],
+                  ),
+                  SizedBox(height: math.max(0, 4 - reach)),
                   _ProfileLine(profile: profile),
                   const SizedBox(height: 14),
                   Wrap(
@@ -102,12 +140,12 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       _PillButton(
                         icon: GlowIconShape.scanFace,
-                        label: 'Yüzünü tara',
+                        label: s.home.scanFace,
                         onPressed: onScan,
                       ),
                       _PillButton(
                         icon: GlowIconShape.plus,
-                        label: 'Ürün ekle',
+                        label: s.home.addProduct,
                         onPressed: onAddProduct,
                       ),
                     ],
@@ -118,12 +156,12 @@ class HomeScreen extends StatelessWidget {
                   ],
                   const SizedBox(height: 14),
                   _SectionHeader(
-                    title: 'Görünümler',
+                    title: s.home.looksTitle,
                     onSeeAll: onSeeAllLooks,
                   ),
                   const SizedBox(height: 6),
                   if (looks.isEmpty)
-                    Text('Henüz görünüm yok.', style: text.bodyMedium)
+                    Text(s.home.noLooks, style: text.bodyMedium)
                   else
                     _LookGrid(
                       looks: looks.take(_shownLooks).toList(),
@@ -148,6 +186,7 @@ class _ProfileLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
           fontSize: 13,
           height: 1.4,
@@ -169,8 +208,8 @@ class _ProfileLine extends StatelessWidget {
         const SizedBox(width: 6),
         Expanded(
           child: Text(
-            '${profile.faceShape.phrase} · ${profile.eyeShape.phrase} · '
-            '${profile.skinType.phrase}',
+            '${profile.faceShape.phrase(s)} · ${profile.eyeShape.phrase(s)} · '
+            '${profile.skinType.phrase(s)}',
             style: style,
           ),
         ),
@@ -223,6 +262,7 @@ class _ResumeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final look = progress.look;
     final next = progress.nextStep;
@@ -245,7 +285,7 @@ class _ResumeCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Kaldığın yer',
+                      s.home.resumeTitle,
                       style: text.labelMedium?.copyWith(
                         color: GlowColors.onNightSoft,
                       ),
@@ -260,8 +300,8 @@ class _ResumeCard extends StatelessWidget {
                     ),
                     Text(
                       next == null
-                          ? 'Bütün adımlar bitti'
-                          : 'Sıradaki: ${next.category.label}',
+                          ? s.home.allStepsDone
+                          : s.home.nextStep(next.category.label(s)),
                       style: text.bodyMedium?.copyWith(
                         fontSize: 13,
                         height: 1.35,
@@ -274,7 +314,7 @@ class _ResumeCard extends StatelessWidget {
               const SizedBox(width: 10),
               IconButton.filled(
                 onPressed: onContinue,
-                tooltip: 'Devam et',
+                tooltip: s.home.resume,
                 style: IconButton.styleFrom(
                   backgroundColor: GlowColors.primary,
                   foregroundColor: Colors.white,
@@ -294,7 +334,7 @@ class _ResumeCard extends StatelessWidget {
               Expanded(child: _ProgressTrack(fraction: progress.fraction)),
               const SizedBox(width: 10),
               Text(
-                '${progress.doneSteps}/${look.stepCount}${nbsp}adım',
+                s.stepsProgress(progress.doneSteps, look.stepCount),
                 style: text.labelMedium?.copyWith(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -394,7 +434,7 @@ class _SectionHeader extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               minimumSize: const Size(48, 40),
             ),
-            child: const Text('Tümü'),
+            child: Text(GlowStrings.of(context).home.seeAll),
           ),
         ),
       ],
@@ -462,11 +502,12 @@ class _LookCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
 
     return Semantics(
       button: true,
-      label: [look.name, lookFactsSpoken(look), readinessText(missing)]
+      label: [look.name, lookFactsSpoken(s, look), readinessText(s, missing)]
           .join('. '),
       excludeSemantics: true,
       onTap: onTap,
@@ -509,7 +550,7 @@ class _LookCard extends StatelessWidget {
                     children: [
                       Text(look.name, style: text.titleMedium),
                       const SizedBox(height: 2),
-                      Text(lookFacts(look), style: text.labelMedium),
+                      Text(lookFacts(s, look), style: text.labelMedium),
                     ],
                   ),
                 ),

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../models/look.dart';
-import '../../data/look_text.dart';
+import '../../l10n/glow_strings.dart';
 import '../../widgets/look_step_row.dart';
 
 /// Every step of [look] in a sheet: [current] marked, those in [done]
@@ -26,6 +26,7 @@ Future<int?> showStepListSheet({
     isScrollControlled: true,
     useSafeArea: true,
     builder: (context) {
+      final s = GlowStrings.of(context);
       final text = Theme.of(context).textTheme;
       final bottomInset = MediaQuery.paddingOf(context).bottom;
 
@@ -37,11 +38,11 @@ Future<int?> showStepListSheet({
           children: [
             Semantics(
               header: true,
-              child: Text('Adımlar', style: text.titleLarge),
+              child: Text(s.step.listTitle, style: text.titleLarge),
             ),
             const SizedBox(height: 2),
             Text(
-              '${look.name} · ${look.stepCount}${nbsp}adım',
+              '${look.name} · ${s.steps(look.stepCount)}',
               style: text.bodyMedium,
             ),
             const SizedBox(height: 12),

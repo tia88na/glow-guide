@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/look.dart';
+import '../l10n/glow_strings.dart';
 import '../theme/glow_colors.dart';
 import 'dashed_path.dart';
 import 'svg_path.dart';
@@ -60,10 +61,10 @@ class MannequinFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     return Semantics(
       image: true,
-      label: semanticLabel ??
-          (showScan ? 'Taranan yüz ve eşleşen yüz noktaları' : 'Örnek yüz'),
+      label: semanticLabel ?? (showScan ? s.scannedFace : s.sampleFace),
       child: SizedBox.expand(
         child: CustomPaint(
           painter: _MannequinPainter(

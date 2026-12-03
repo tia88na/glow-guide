@@ -7,12 +7,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../models/look.dart';
 import '../../data/look_plan.dart';
 import '../../data/look_text.dart';
+import '../../data/product_catalog.dart';
+import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/system_bars.dart';
 import '../../widgets/dashed_path.dart';
 import '../../widgets/face_zone_chart.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/product_swatch.dart';
+import '../../widgets/whole_words_text.dart';
 import 'step_camera_placeholder.dart';
 import 'step_list_sheet.dart';
 
@@ -308,6 +311,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final style = Theme.of(context)
         .textTheme
         .labelMedium
@@ -317,13 +321,13 @@ class _Header extends StatelessWidget {
       children: [
         _HeaderButton(
           icon: GlowIconShape.close,
-          tooltip: 'Adımlardan çık',
+          tooltip: s.step.exit,
           onPressed: () => Navigator.maybePop(context),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Semantics(
-            label: _progressSpoken(),
+            label: _progressSpoken(s),
             excludeSemantics: true,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -349,7 +353,7 @@ class _Header extends StatelessWidget {
         const SizedBox(width: 12),
         _HeaderButton(
           icon: GlowIconShape.steps,
-          tooltip: 'Tüm adımlar',
+          tooltip: s.step.allSteps,
           onPressed: onShowAll,
         ),
       ],
@@ -358,7 +362,7 @@ class _Header extends StatelessWidget {
 
   /// "Clean Girl, 8 adımdan 3. adım. 1. ve 2. adım bitti. 5. adımın ürünü
   /// yok, atlanacak."
-  String _progressSpoken() {
+  String _progressSpoken(GlowStrings s) {
     final finished = [
       for (var i = 0; i < look.stepCount; i++)
         if (done.contains(i)) i + 1,
@@ -368,20 +372,10 @@ class _Header extends StatelessWidget {
         if (!doable.contains(i)) i + 1,
     ];
     return [
-      '${look.name}, ${look.stepCount} adımdan ${index + 1}. adım.',
-      if (finished.isNotEmpty) '${_ordinals(finished)} adım bitti.',
-      if (skipped.isNotEmpty)
-        '${_ordinals(skipped)} '
-            '${skipped.length == 1 ? 'adımın' : 'adımların'} ürünü yok, '
-            'atlanacak.',
+      s.step.positionSpoken(look.name, index + 1, look.stepCount),
+      if (finished.isNotEmpty) s.step.stepsDoneSpoken(finished),
+      if (skipped.isNotEmpty) s.step.stepsSkippedSpoken(skipped),
     ].join(' ');
-  }
-
-  /// "1.", "1. ve 2.", "1., 2. ve 4."
-  static String _ordinals(List<int> numbers) {
-    final words = [for (final number in numbers) '$number.'];
-    if (words.length == 1) return words.single;
-    return '${words.sublist(0, words.length - 1).join(', ')} ve ${words.last}';
   }
 }
 
@@ -696,6 +690,7 @@ class _Mirror extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final seconds = timer.duration?.inSeconds;
 
     return AspectRatio(
@@ -711,8 +706,11 @@ class _Mirror extends StatelessWidget {
               : FaceZoneChart(
                   zones: step.zones,
                   viewport: _chartViewport,
-                  semanticLabel:
-                      'Örnek yüz. Sürülecek yer: ${stepZoneText(step)}',
+                  // "Örnek yüz. Sürülecek yer: Şakaklar"
+                  semanticLabel: [
+                    s.sampleFace,
+                    s.step.whereToApply(stepZoneText(s, step)),
+                  ].join('. '),
                 );
 
           return Stack(
@@ -778,7 +776,7 @@ class _Mirror extends StatelessWidget {
                       strokeWidth: 1.9,
                       color: GlowColors.accentDeep,
                     ),
-                    children: const [TextSpan(text: 'Manken')],
+                    children: [TextSpan(text: s.step.mannequin)],
                   ),
                 ),
             ],
@@ -876,38 +874,39 @@ class _TimerChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
+
     return AnimatedBuilder(
       animation: timer,
       builder: (context, _) {
         final value = timer.value;
         if (value <= 0 && !dark) {
           return _RingChip(
-            semanticLabel:
-                'Bu adım yaklaşık ${stepDurationSpoken(seconds)} sürer',
+            semanticLabel: s.step.takesAbout(stepDurationSpoken(s, seconds)),
             leading: const GlowLineIcon(
               GlowIconShape.clock,
               size: 14,
               strokeWidth: 1.9,
               color: GlowColors.inkFaint,
             ),
-            children: [TextSpan(text: stepDuration(seconds))],
+            children: [TextSpan(text: stepDuration(s, seconds))],
           );
         }
         if (value >= 1) {
           return _RingChip(
             dark: dark,
-            semanticLabel: 'Süre doldu',
-            children: const [TextSpan(text: 'Süre doldu')],
+            semanticLabel: s.step.timeUp,
+            children: [TextSpan(text: s.step.timeUp)],
           );
         }
         final left = ((1 - value) * seconds).ceil();
         return _RingChip(
           dark: dark,
-          semanticLabel: '${_spokenTime(left)} kaldı',
+          semanticLabel: s.step.timeLeftSpoken(left),
           children: [
             TextSpan(text: '${left ~/ 60}:${'${left % 60}'.padLeft(2, '0')}'),
             TextSpan(
-              text: '${nbsp}kaldı',
+              text: '$nbsp${s.step.timeLeft}',
               style: TextStyle(
                 fontWeight: FontWeight.w500,
                 color: dark ? GlowColors.onNightSoft : GlowColors.inkFaint,
@@ -917,14 +916,6 @@ class _TimerChip extends StatelessWidget {
         );
       },
     );
-  }
-
-  /// "45 saniye", "1 dakika", "1 dakika 15 saniye".
-  static String _spokenTime(int seconds) {
-    final minutes = seconds ~/ 60;
-    final rest = seconds % 60;
-    if (minutes == 0) return '$rest saniye';
-    return rest == 0 ? '$minutes dakika' : '$minutes dakika $rest saniye';
   }
 }
 
@@ -1002,6 +993,7 @@ class _StepText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
 
     return Column(
@@ -1013,7 +1005,7 @@ class _StepText extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            _ZoneChip(label: stepZoneText(step)),
+            _ZoneChip(label: stepZoneText(s, step)),
             _ProductChip(product: product),
           ],
         ),
@@ -1097,7 +1089,7 @@ class _ZoneChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Bölge: $label',
+      label: GlowStrings.of(context).step.zoneSpoken(label),
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -1173,11 +1165,14 @@ class _ProductChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shade = product.shade;
+    final s = GlowStrings.of(context);
+    final name = product.displayName(s);
+    final shade = product.displayShade(s);
     final style = _chipTextStyle(context);
 
     return Semantics(
-      label: 'Ürün: ${[product.name, ?shade].join(', ')}. Sende var.',
+      label: '${s.step.productSpoken([name, ?shade].join(', '))} '
+          '${s.step.ownedSpoken}',
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -1195,10 +1190,10 @@ class _ProductChip extends StatelessWidget {
                 ProductSwatch(argb: product.swatchColor, size: 18),
                 const SizedBox(width: 7),
                 Flexible(
-                  child: Text.rich(
+                  child: WholeWordsText.rich(
                     TextSpan(
                       children: [
-                        TextSpan(text: product.name),
+                        TextSpan(text: name),
                         if (shade != null)
                           TextSpan(
                             text: ' · $shade',
@@ -1221,7 +1216,7 @@ class _ProductChip extends StatelessWidget {
                 ),
                 const SizedBox(width: 3),
                 Text(
-                  'Sende var',
+                  s.step.owned,
                   style: style?.copyWith(color: GlowColors.successText),
                 ),
               ],
@@ -1268,19 +1263,19 @@ class _Controls extends StatelessWidget {
   final VoidCallback onApply;
   final VoidCallback onPause;
 
-  /// All the middle button says, and the names under the round buttons.
-  static const _centreLabels = ['Yüzümde başla', 'Devam et', 'Duraklat'];
-  static const _sideLabels = ['Önceki', 'Sonraki', 'Bitir'];
-
   /// The middle button's room before its icon and after its label, the
   /// roomiest that fits between the round buttons.
   static const _pillPaddings = [(22.0, 26.0), (14.0, 16.0), (12.0, 12.0)];
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final previousTitle = this.previousTitle;
     final nextTitle = this.nextTitle;
+    // All the middle button says, and the names under the round buttons.
+    final centreLabels = [s.step.startOnFace, s.step.resume, s.step.pause];
+    final sideLabels = [s.step.previous, s.step.next, s.step.finish];
     final bottom = math.max(20.0, MediaQuery.paddingOf(context).bottom);
     final pillStyle = text.labelLarge?.copyWith(
       fontSize: 16,
@@ -1293,23 +1288,24 @@ class _Controls extends StatelessWidget {
     );
 
     final (centreIcon, centreLabel) = onFace
-        ? (GlowIconShape.pause, 'Duraklat')
-        : (GlowIconShape.camera, timerStarted ? 'Devam et' : 'Yüzümde başla');
+        ? (GlowIconShape.pause, s.step.pause)
+        : (
+            GlowIconShape.camera,
+            timerStarted ? s.step.resume : s.step.startOnFace,
+          );
     final previous = _RoundAction(
       icon: GlowIconShape.arrowBack,
-      label: 'Önceki',
-      semanticLabel: previousTitle == null
-          ? 'Önceki adım'
-          : 'Önceki adım: $previousTitle',
+      label: s.step.previous,
+      semanticLabel: s.step.previousStep(previousTitle),
       style: sideStyle,
       onPressed: onPrevious,
     );
     final next = _RoundAction(
       icon: nextTitle == null ? GlowIconShape.check : GlowIconShape.arrowForward,
-      label: nextTitle == null ? 'Bitir' : 'Sonraki',
+      label: nextTitle == null ? s.step.finish : s.step.next,
       semanticLabel: nextTitle == null
-          ? 'Görünümü bitir'
-          : 'Sonraki adım: $nextTitle',
+          ? s.step.finishLook
+          : s.step.nextStep(nextTitle),
       style: sideStyle,
       filled: onFace,
       onPressed: onNext,
@@ -1324,8 +1320,8 @@ class _Controls extends StatelessWidget {
               .reduce(math.max);
           // Sized for the longest of what the buttons can say, so nothing
           // moves or changes size as the user starts, pauses and goes on.
-          final side = math.max(60.0, widest(_sideLabels, sideStyle));
-          final content = 20 + 9 + widest(_centreLabels, pillStyle);
+          final side = math.max(60.0, widest(sideLabels, sideStyle));
+          final content = 20 + 9 + widest(centreLabels, pillStyle);
           final room = constraints.maxWidth - 2 * side - 2 * 8;
 
           Widget centre({required bool wide, required EdgeInsetsGeometry padding}) =>
@@ -1573,6 +1569,7 @@ class _NothingToDo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
 
     return Column(
@@ -1584,7 +1581,7 @@ class _NothingToDo extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: _HeaderButton(
               icon: GlowIconShape.close,
-              tooltip: 'Adımlardan çık',
+              tooltip: s.step.exit,
               onPressed: () => Navigator.maybePop(context),
             ),
           ),
@@ -1598,15 +1595,14 @@ class _NothingToDo extends StatelessWidget {
                   Semantics(
                     header: true,
                     child: Text(
-                      'Bu görünüm için ürünün yok',
+                      s.step.noProductsTitle,
                       textAlign: TextAlign.center,
                       style: text.titleLarge,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '${look.name} adımlarının ürünlerinden hiçbiri sende yok. '
-                    'Ürün ekledikçe adımlar açılır.',
+                    '${s.step.noProducts(look.name)} ${s.step.noProductsHint}',
                     textAlign: TextAlign.center,
                     style: text.bodyLarge,
                   ),

@@ -7,14 +7,18 @@ import '../../../models/look.dart';
 import '../../data/labels.dart';
 import '../../data/look_plan.dart';
 import '../../data/look_text.dart';
+import '../../data/product_catalog.dart';
+import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/system_bars.dart';
 import '../../widgets/dashed_circle.dart';
+import '../../widgets/glow_round_button.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/look_pills.dart';
 import '../../widgets/look_portrait.dart';
 import '../../widgets/look_step_row.dart';
 import '../../widgets/product_swatch.dart';
+import '../../widgets/text_measure.dart';
 
 /// One look: the face wearing it, the user's products it takes, and its
 /// steps, with where the user left off. Design B ("Vitrin") on the canvas.
@@ -75,7 +79,7 @@ class LookDetailScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _BackButton(),
+                      const GlowBackButton(),
                       const SizedBox(height: 10),
                       _Hero(
                         look: look,
@@ -119,31 +123,6 @@ class LookDetailScreen extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _BackButton extends StatelessWidget {
-  const _BackButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: () => Navigator.maybePop(context),
-      tooltip: 'Geri',
-      style: IconButton.styleFrom(
-        fixedSize: const Size.square(44),
-        minimumSize: const Size.square(44),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        backgroundColor: GlowColors.surface,
-        foregroundColor: GlowColors.ink,
-        side: const BorderSide(color: GlowColors.outlineStrong),
-      ),
-      icon: const GlowLineIcon(
-        GlowIconShape.arrowBack,
-        size: 20,
-        strokeWidth: 2,
       ),
     );
   }
@@ -208,18 +187,20 @@ class _Facts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final minutes = estimatedMinutes(look);
 
     return Semantics(
-      label: lookFactsSpoken(look),
+      label: lookFactsSpoken(s, look),
       excludeSemantics: true,
       child: Wrap(
         spacing: 14,
         runSpacing: 6,
         children: [
-          _Fact(GlowIconShape.difficulty, look.difficulty.label),
-          _Fact(GlowIconShape.steps, '${look.stepCount}${nbsp}adım'),
-          if (minutes != null) _Fact(GlowIconShape.clock, '$minutes${nbsp}dk'),
+          _Fact(GlowIconShape.difficulty, look.difficulty.label(s)),
+          _Fact(GlowIconShape.steps, s.steps(look.stepCount)),
+          if (minutes != null)
+            _Fact(GlowIconShape.clock, s.minutesShort(minutes)),
         ],
       ),
     );
@@ -276,6 +257,7 @@ class _ProductsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final onAddProduct = this.onAddProduct;
 
@@ -288,15 +270,12 @@ class _ProductsSection extends StatelessWidget {
       }
     }
     final owned = entries.where((entry) => entry.$2 != null).length;
-    final summary = owned == entries.length
-        ? 'Hepsi sende'
-        : owned == 0
-            ? 'Hiçbiri sende yok'
-            : '${entries.length} üründen $owned tanesi sende';
+    final summary = s.looks.productsOwned(owned, entries.length);
     final ordered = [
       ...entries.where((entry) => entry.$2 == null),
       ...entries.where((entry) => entry.$2 != null),
     ];
+    final width = _productWidthFor(context, s, entries, canAdd: onAddProduct != null);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -309,7 +288,7 @@ class _ProductsSection extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text('Ürünlerin', style: text.titleMedium),
+                child: Text(s.looks.productsTitle, style: text.titleMedium),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -335,12 +314,13 @@ class _ProductsSection extends StatelessWidget {
                 if (product == null)
                   _MissingProduct(
                     category: category,
+                    width: width,
                     onAdd: onAddProduct == null
                         ? null
                         : () => onAddProduct(category),
                   )
                 else
-                  _OwnedProduct(product: product),
+                  _OwnedProduct(product: product, width: width),
               ],
             ],
           ),
@@ -350,8 +330,41 @@ class _ProductsSection extends StatelessWidget {
   }
 }
 
-/// Width of a product in the row.
+/// Width of a product in the row, unless a word needs more.
 const _productWidth = 72.0;
+
+/// The width every product in the row gets: [_productWidth], or the room
+/// the widest word under a product needs, as "Highlighter" does with large
+/// text, so no word is cut in two. A word of the user's own wider than
+/// twice [_productWidth] still breaks.
+double _productWidthFor(
+  BuildContext context,
+  GlowStrings s,
+  List<(ProductCategory, UserProduct?)> entries, {
+  required bool canAdd,
+}) {
+  final base = DefaultTextStyle.of(context).style;
+  final name = base.merge(_productNameStyle(context));
+  final note = base.merge(_productNoteStyle(context));
+  final words = [
+    for (final (category, product) in entries)
+      if (product == null) ...[
+        (category.label(s), name),
+        (
+          canAdd ? s.looks.add : s.looks.notOwned,
+          note.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ] else ...[
+        (product.displayName(s), name),
+        if (product.displayShade(s) case final shade?) (shade, note),
+      ],
+  ];
+  final widest = words.fold(
+    0.0,
+    (widest, word) => math.max(widest, widestWord(context, word.$1, word.$2)),
+  );
+  return (widest.ceilToDouble() + 1).clamp(_productWidth, 2 * _productWidth);
+}
 
 TextStyle? _productNameStyle(BuildContext context) =>
     Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -368,25 +381,28 @@ TextStyle? _productNoteStyle(BuildContext context) =>
         );
 
 class _OwnedProduct extends StatelessWidget {
-  const _OwnedProduct({required this.product});
+  const _OwnedProduct({required this.product, required this.width});
 
   final UserProduct product;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
-    final shade = product.shade;
+    final s = GlowStrings.of(context);
+    final name = product.displayName(s);
+    final shade = product.displayShade(s);
 
     return Semantics(
-      label: [product.name, ?shade].join(', '),
+      label: [name, ?shade].join(', '),
       excludeSemantics: true,
       child: SizedBox(
-        width: _productWidth,
+        width: width,
         child: Column(
           children: [
             ProductSwatch(argb: product.swatchColor, size: 44),
             const SizedBox(height: 6),
             Text(
-              product.name,
+              name,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -409,15 +425,22 @@ class _OwnedProduct extends StatelessWidget {
 
 /// A dashed empty circle with a plus: a category the user owns nothing in.
 class _MissingProduct extends StatelessWidget {
-  const _MissingProduct({required this.category, this.onAdd});
+  const _MissingProduct({
+    required this.category,
+    required this.width,
+    this.onAdd,
+  });
 
   final ProductCategory category;
+  final double width;
   final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
+    final name = category.label(s);
     final visuals = SizedBox(
-      width: _productWidth,
+      width: width,
       child: Column(
         children: [
           const SizedBox.square(
@@ -439,14 +462,14 @@ class _MissingProduct extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            category.label,
+            name,
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: _productNameStyle(context),
           ),
           Text(
-            onAdd != null ? 'Ekle' : 'Yok',
+            onAdd != null ? s.looks.add : s.looks.notOwned,
             textAlign: TextAlign.center,
             style: _productNoteStyle(context)?.copyWith(
               fontWeight: FontWeight.w600,
@@ -462,8 +485,8 @@ class _MissingProduct extends StatelessWidget {
     return Semantics(
       button: onAdd != null,
       label: onAdd != null
-          ? '${category.label} ekle'
-          : '${category.label}: sende yok',
+          ? s.looks.addSpoken(name)
+          : s.looks.notOwnedSpoken(name),
       child: InkWell(
         onTap: onAdd,
         borderRadius: BorderRadius.circular(14),
@@ -505,7 +528,10 @@ class _StepsSection extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text('Adımlar', style: Theme.of(context).textTheme.titleMedium),
+          child: Text(
+            GlowStrings.of(context).looks.stepsTitle,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
         ),
         const SizedBox(height: 6),
         for (final (index, step) in look.steps.indexed)
@@ -539,43 +565,44 @@ class _ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final next = this.next;
     final onStart = this.onStart;
     final bottom = math.max(24.0, MediaQuery.paddingOf(context).bottom + 12);
-    // Past 1.3× text the two buttons no longer fit side by side.
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
 
     final VoidCallback? start =
         onStart == null || next == null ? null : () => onStart(next);
     final Widget primary;
-    final bool showRestart;
+    // The label of the button beside "Start over", when there is one.
+    final String? besideRestart;
     if (!started) {
       primary = FilledButton(
         onPressed: start,
-        child: const _LabelWithArrow('Başla'),
+        child: _LabelWithArrow(s.looks.start),
       );
-      showRestart = false;
+      besideRestart = null;
     } else if (next == null) {
       // Every step the user can do is done.
       primary = FilledButton(
         onPressed: onRestart,
-        child: const Text('Baştan başla'),
+        child: Text(s.looks.startOver),
       );
-      showRestart = false;
+      besideRestart = null;
     } else {
+      besideRestart = s.looks.continueFrom(next + 1);
       primary = FilledButton(
         onPressed: start,
-        child: _LabelWithArrow('${next + 1}. adımdan devam et'),
+        child: _LabelWithArrow(besideRestart),
       );
-      showRestart = true;
     }
+    final showRestart = besideRestart != null;
     final restart = OutlinedButton(
       onPressed: onRestart,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 54),
         padding: const EdgeInsets.symmetric(horizontal: 18),
       ),
-      child: const Text('Baştan başla'),
+      child: Text(s.looks.startOver),
     );
 
     return DecoratedBox(
@@ -592,24 +619,60 @@ class _ActionBar extends StatelessWidget {
       ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 12, 20, bottom),
-        child: stacked
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  primary,
-                  if (showRestart) ...[const SizedBox(height: 8), restart],
-                ],
-              )
-            : Row(
-                children: [
-                  if (showRestart) ...[restart, const SizedBox(width: 10)],
-                  Expanded(child: primary),
-                ],
-              ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Past 1.3× text the two buttons no longer fit side by side,
+            // nor where a word beside "Start over" would be cut in two.
+            final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+                (besideRestart != null &&
+                    !_fitSideBySide(
+                      context,
+                      constraints.maxWidth,
+                      s.looks.startOver,
+                      besideRestart,
+                    ));
+            return stacked
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      primary,
+                      if (showRestart) ...[const SizedBox(height: 8), restart],
+                    ],
+                  )
+                : Row(
+                    children: [
+                      if (showRestart) ...[restart, const SizedBox(width: 10)],
+                      Expanded(child: primary),
+                    ],
+                  );
+          },
+        ),
       ),
     );
   }
+}
+
+/// Whether "Start over" ([restartLabel]) and the button beside it fit on
+/// one row of [width] without a word of [label] cut in two, as
+/// "3. adımdan devam et" was on a narrow phone.
+bool _fitSideBySide(
+  BuildContext context,
+  double width,
+  String restartLabel,
+  String label,
+) {
+  final style = Theme.of(context)
+          .filledButtonTheme
+          .style
+          ?.textStyle
+          ?.resolve(const <WidgetState>{}) ??
+      DefaultTextStyle.of(context).style;
+  // "Start over" keeps its label on one line, 18 in from each side.
+  final restart = 2 * 18 + lineWidth(context, restartLabel, style);
+  // The other button: Material's 24 a side, the widest word and the arrow.
+  final other = 2 * 24 + widestWord(context, label, style) + 8 + 18;
+  return restart + 10 + other <= width;
 }
 
 class _LabelWithArrow extends StatelessWidget {

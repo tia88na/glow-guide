@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../models/look.dart';
 import '../../data/eye_guide.dart';
 import '../../data/labels.dart';
+import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/glow_theme.dart';
 import '../../theme/system_bars.dart';
@@ -120,11 +121,13 @@ class _EyeGuideScreenState extends State<EyeGuideScreen> {
     if (mounted) _cardsMoved();
   }
 
-  void _practice(EyelinerStyle style) =>
-      widget.onPractice?.call(eyelinerLook(_shape, style, _proportion));
+  void _practice(EyelinerStyle style) => widget.onPractice?.call(
+        eyelinerLook(GlowStrings.of(context), _shape, style, _proportion),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final shape = _shape;
     final style = shape.rankedStyles[_active].style;
     final proportion = _proportion;
@@ -186,7 +189,7 @@ class _EyeGuideScreenState extends State<EyeGuideScreen> {
                   Padding(
                     padding:
                         const EdgeInsets.symmetric(horizontal: _pageInset),
-                    child: _TipPair(tips: shape.tips),
+                    child: _TipPair(tips: shape.tips(s)),
                   ),
                   const SizedBox(height: 12),
                   _StyleCards(
@@ -274,9 +277,9 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final formerWing = EyeCloseUp.showsFormerWing(style, proportion);
-    final pinOne = style.hasWing ? 'kanadın ucu' : 'dış köşe';
 
     // Title first for a screen reader, then the picture.
     return Semantics(
@@ -294,10 +297,8 @@ class _Hero extends StatelessWidget {
                 style: style,
                 proportion: proportion,
                 showPins: true,
-                semanticLabel: '${shape.phrase}, ${style.label} eyeliner. '
-                    '1: $pinOne, 2: çizginin başladığı yer.'
-                    '${formerWing ? ' Kesik çizgi kanadın önceki hâlini '
-                        'gösteriyor.' : ''}',
+                semanticLabel: s.eyeGuide
+                    .eyePicture(shape, style, formerWing: formerWing),
               ),
             ),
             Positioned(
@@ -323,7 +324,7 @@ class _Hero extends StatelessWidget {
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  'Göz rehberi',
+                                  s.eyeGuide.title,
                                   maxLines: 1,
                                   style: text.headlineMedium?.copyWith(
                                     fontSize: 26,
@@ -335,7 +336,7 @@ class _Hero extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              '${shape.phrase} · ${style.label}',
+                              '${shape.phrase(s)} · ${style.label(s)}',
                               style: text.bodyMedium?.copyWith(
                                 fontSize: 13,
                                 height: 1.35,
@@ -405,7 +406,7 @@ class _FormerWingKey extends StatelessWidget {
             const SizedBox(width: 2),
             dash,
             const SizedBox(width: 7),
-            Text('Önceki kanat', style: style),
+            Text(GlowStrings.of(context).eyeGuide.formerWing, style: style),
           ],
         ),
       ),
@@ -431,11 +432,16 @@ class _ShapeBar extends StatelessWidget {
 
   static const _inset = 6.0;
 
-  /// The width of the label's longest line, at [style].
-  static double _widestLine(TextStyle style, TextDirection direction) {
+  /// The width of the longest line of the labels in [s]'s language, at
+  /// [style].
+  static double _widestLine(
+    GlowStrings s,
+    TextStyle style,
+    TextDirection direction,
+  ) {
     var widest = 0.0;
     for (final shape in EyeShape.values) {
-      for (final line in _ShapeOption.lines(shape.label).split('\n')) {
+      for (final line in s.eyeGuide.shapeOnBar(shape).split('\n')) {
         final painter = TextPainter(
           text: TextSpan(text: line, style: style),
           textDirection: direction,
@@ -451,11 +457,13 @@ class _ShapeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final words = DefaultTextStyle.of(context)
         .style
         .merge(_ShapeOption.labelStyle(context, selected: true));
     final fontSize = MediaQuery.textScalerOf(context).scale(words.fontSize!);
     final widest = _widestLine(
+      s,
       words.copyWith(fontSize: fontSize),
       Directionality.of(context),
     );
@@ -463,7 +471,7 @@ class _ShapeBar extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: 'Göz şeklin',
+      label: s.eyeGuide.yourEyeShape,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: GlowColors.surface,
@@ -547,12 +555,6 @@ class _ShapeOption extends StatelessWidget {
   /// The space on each side of the label.
   static const labelInset = 2.0;
 
-  /// Two words on two lines, so the six fit side by side.
-  static String lines(String label) {
-    final space = label.lastIndexOf(' ');
-    return space < 0 ? label : label.replaceRange(space, space + 1, '\n');
-  }
-
   /// The label's style, at its size before text scaling.
   static TextStyle labelStyle(BuildContext context, {required bool selected}) =>
       Theme.of(context).textTheme.labelSmall!.copyWith(
@@ -565,13 +567,14 @@ class _ShapeOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = shape.label;
+    final s = GlowStrings.of(context);
+    final label = shape.label(s);
 
     return Semantics(
       button: true,
       selected: selected,
       inMutuallyExclusiveGroup: true,
-      label: scanned ? '$label, taramana göre' : label,
+      label: scanned ? s.eyeGuide.scannedShape(label) : label,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
@@ -626,7 +629,7 @@ class _ShapeOption extends StatelessWidget {
                 const SizedBox(height: 4),
                 // Sized by the bar, so all six share one size.
                 Text(
-                  lines(label),
+                  s.eyeGuide.shapeOnBar(shape),
                   textAlign: TextAlign.center,
                   softWrap: false,
                   textScaler: TextScaler.noScaling,
@@ -661,7 +664,7 @@ class _TipPair extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: 'İki ipucu',
+      label: GlowStrings.of(context).eyeGuide.twoTips,
       child: LayoutBuilder(
         builder: (context, constraints) {
           // Side by side while each tip has room for about twelve letters
@@ -714,7 +717,7 @@ class _TipCard extends StatelessWidget {
     final badgeTop = math.max(0.0, (line - _badge) / 2);
 
     return Semantics(
-      label: '$number. ipucu: $tip',
+      label: GlowStrings.of(context).eyeGuide.tipLabel(number, tip),
       child: ExcludeSemantics(
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -814,12 +817,13 @@ class _StyleCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final cardWidth = _cardWidth(viewportWidth);
 
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: '${shape.dative} uyan stiller, uyuma göre',
+      label: s.eyeGuide.stylesFor(shape),
       child: SingleChildScrollView(
         controller: controller,
         scrollDirection: Axis.horizontal,
@@ -842,6 +846,7 @@ class _StyleCards extends StatelessWidget {
                   child: _StyleCard(
                     rank: index + 1,
                     ranked: ranked,
+                    reason: shape.styleReason(s, ranked.style),
                     active: index == active,
                     onTap: () => onShow(index),
                     onPractice: () => onPractice(ranked.style),
@@ -860,6 +865,7 @@ class _StyleCard extends StatelessWidget {
   const _StyleCard({
     required this.rank,
     required this.ranked,
+    required this.reason,
     required this.active,
     required this.onTap,
     required this.onPractice,
@@ -867,6 +873,9 @@ class _StyleCard extends StatelessWidget {
 
   final int rank;
   final RankedStyle ranked;
+
+  /// Why the style suits the shape or not.
+  final String reason;
 
   /// The card at the start of the row, whose style is on the eye.
   final bool active;
@@ -876,15 +885,17 @@ class _StyleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
-    final (:style, :fit, :reason) = ranked;
+    final (:style, :fit) = ranked;
+    final name = style.label(s);
     final radius = BorderRadius.circular(20);
 
     return Semantics(
       container: true,
       button: true,
       selected: active,
-      label: '$rank. ${style.label}, ${fit.label}. $reason',
+      label: s.eyeGuide.styleCard(rank, name, fit.label(s), reason),
       child: Container(
         decoration: BoxDecoration(
           color: GlowColors.surface,
@@ -932,7 +943,7 @@ class _StyleCard extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                style.label,
+                                name,
                                 style: text.headlineMedium?.copyWith(
                                   fontSize: 22,
                                   height: 1.15,
@@ -954,7 +965,7 @@ class _StyleCard extends StatelessWidget {
                       const SizedBox(width: 10),
                       IconButton(
                         onPressed: onPractice,
-                        tooltip: 'Adım adım çiz: ${style.label}',
+                        tooltip: s.eyeGuide.practice(name),
                         style: IconButton.styleFrom(
                           fixedSize: const Size.square(44),
                           padding: EdgeInsets.zero,
@@ -1011,7 +1022,7 @@ class _FitPill extends StatelessWidget {
       child: Align(
         widthFactor: 1,
         child: Text(
-          fit.label,
+          fit.label(GlowStrings.of(context)),
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 fontSize: 12,
                 height: 1.3,
@@ -1086,8 +1097,9 @@ class _ProportionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
-    final advice = proportionAdvice(proportion, style);
+    final advice = proportionAdvice(s, proportion, style);
     final note = text.bodyMedium?.copyWith(fontSize: 13, height: 1.3);
     final labelWidth = _endLabelWidth(context, _endStyle(context, true));
 
@@ -1110,7 +1122,7 @@ class _ProportionCard extends StatelessWidget {
                     child: Semantics(
                       header: true,
                       child: Text(
-                        'Yüzün nasıl görünsün?',
+                        s.eyeGuide.proportionTitle,
                         style: text.titleMedium?.copyWith(fontSize: 15),
                       ),
                     ),
@@ -1118,7 +1130,7 @@ class _ProportionCard extends StatelessWidget {
                   const SizedBox(width: 12),
                   if (proportion.isNeutral)
                     Text(
-                      'Olduğu gibi',
+                      s.eyeGuide.asItIs,
                       style: note?.copyWith(color: GlowColors.inkFaint),
                     )
                   else
@@ -1135,7 +1147,7 @@ class _ProportionCard extends StatelessWidget {
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           textStyle: note?.copyWith(fontWeight: FontWeight.w600),
                         ),
-                        child: const Text('Sıfırla'),
+                        child: Text(s.eyeGuide.reset),
                       ),
                     ),
                 ],
@@ -1206,13 +1218,14 @@ TextStyle? _endStyle(BuildContext context, bool active) {
 }
 
 /// The width of the widest end label in bold, [style], at the text size
-/// the user chose: every label gets it, so the two tracks line up and a
-/// label does not move when it turns bold.
+/// the user chose, in the app's language: every label gets it, so the two
+/// tracks line up and a label does not move when it turns bold.
 double _endLabelWidth(BuildContext context, TextStyle? style) {
+  final s = GlowStrings.of(context);
   final scaler = MediaQuery.textScalerOf(context);
   var widest = 0.0;
   for (final axis in ProportionAxis.values) {
-    for (final words in [axis.lower, axis.higher]) {
+    for (final words in [axis.lower(s), axis.higher(s)]) {
       final painter = TextPainter(
         text: TextSpan(text: words, style: style),
         textDirection: TextDirection.ltr,
@@ -1246,6 +1259,8 @@ class _ProportionSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
+
     Widget end(String words, {required bool active, required bool start}) {
       return Text(
         words,
@@ -1256,8 +1271,8 @@ class _ProportionSlider extends StatelessWidget {
       );
     }
 
-    final lower = end(axis.lower, active: value < 0, start: true);
-    final higher = end(axis.higher, active: value > 0, start: false);
+    final lower = end(axis.lower(s), active: value < 0, start: true);
+    final higher = end(axis.higher(s), active: value > 0, start: false);
     final slider = SliderTheme(
       data: SliderTheme.of(context).copyWith(
         trackHeight: 4,
@@ -1281,8 +1296,10 @@ class _ProportionSlider extends StatelessWidget {
         },
         // The end labels are hidden from the screen reader; the value
         // says both the slider's name and where it stands.
-        semanticFormatterCallback: (changed) =>
-            '${axis.title}: ${axis.describe(changed.round())}',
+        semanticFormatterCallback: (changed) => s.eyeGuide.sliderValue(
+          axis.title(s),
+          axis.describe(s, changed.round()),
+        ),
       ),
     );
 

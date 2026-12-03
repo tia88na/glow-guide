@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../models/look.dart';
 import '../../data/labels.dart';
-import '../../data/look_text.dart';
 import '../../data/product_catalog.dart';
 import '../../data/product_list.dart';
 import '../../data/product_needs.dart';
+import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/glow_theme.dart';
 import '../../theme/system_bars.dart';
@@ -89,7 +89,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
     if (product == null || !mounted) return;
     onEdit(addProduct(product));
-    _say('${product.name} eklendi');
+    final s = GlowStrings.of(context);
+    _say(s.productAdded(product.displayName(s)));
   }
 
   /// Opens the sheet to change [product] or remove it.
@@ -117,13 +118,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
     if (onEdit == null) return;
     final index = widget.products.indexWhere((old) => old.id == product.id);
     onEdit(removeProduct(product.id));
+    final s = GlowStrings.of(context);
     _say(
-      '${product.name} çıkarıldı',
+      s.products.removed(product.displayName(s)),
       undo: () => onEdit(restoreProduct(product, index)),
     );
   }
 
   void _say(String message, {VoidCallback? undo}) {
+    final s = GlowStrings.of(context);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -131,13 +134,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
           content: Text(message),
           action: undo == null
               ? null
-              : SnackBarAction(label: 'Geri al', onPressed: undo),
+              : SnackBarAction(label: s.products.undo, onPressed: undo),
         ),
       );
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final products = widget.products;
     final looks = widget.looks;
@@ -156,12 +160,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 : [
                     for (final product in _inCategoryOrder(products))
                       if (product.category.area == area &&
-                          productMatches(product, query))
+                          productMatches(s, product, query))
                         product,
                   ],
             missing: [
               for (final category in needed)
-                if (category.area == area && categoryMatches(category, query))
+                if (category.area == area &&
+                    categoryMatches(s, category, query))
                   category,
             ],
           ),
@@ -195,7 +200,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       children: [
                         Row(
                           children: [
-                            // One word: with very large text it shrinks to
+                            // One line: with very large text it shrinks to
                             // the width instead of breaking in the middle.
                             Expanded(
                               child: Semantics(
@@ -204,7 +209,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                   fit: BoxFit.scaleDown,
                                   alignment: AlignmentDirectional.centerStart,
                                   child: Text(
-                                    'Ürünlerim',
+                                    s.products.title,
                                     style: text.headlineMedium,
                                   ),
                                 ),
@@ -214,7 +219,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               const SizedBox(width: 12),
                               IconButton.filled(
                                 onPressed: () => _add(),
-                                tooltip: 'Ürün ekle',
+                                tooltip: s.products.addProduct,
                                 style: IconButton.styleFrom(
                                   backgroundColor: GlowColors.primary,
                                   foregroundColor: Colors.white,
@@ -234,7 +239,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _countLine(products.length, needed.length),
+                          s.products.countLine(products.length, needed.length),
                           style: text.bodyMedium?.copyWith(
                             fontSize: 13,
                             height: 1.4,
@@ -255,14 +260,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     child: Row(
                       children: [
                         GlowFilterChip(
-                          label: 'Hepsi',
+                          label: s.products.all,
                           selected: _area == null && !missingOnly,
                           onTap: _show,
                         ),
                         if (needed.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           GlowFilterChip(
-                            label: 'Eksik',
+                            label: s.products.missing,
                             dot: true,
                             count: needed.length,
                             selected: missingOnly,
@@ -272,7 +277,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         for (final area in ProductArea.values) ...[
                           const SizedBox(width: 8),
                           GlowFilterChip(
-                            label: area.label,
+                            label: area.label(s),
                             selected: _area == area && !missingOnly,
                             onTap: () => _show(area: area),
                           ),
@@ -313,16 +318,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   /// Said when the search or the chosen chip leaves nothing to show.
   Widget _nothingShown(List<ProductCategory> needed) {
+    final s = GlowStrings.of(context);
     final area = _area;
     if (_search.text.trim().isNotEmpty) {
       return _Nothing(
-        message: 'Aramana uyan ürün yok.',
-        action: 'Aramayı temizle',
+        message: s.products.noMatches,
+        action: s.products.clearSearch,
         onAction: _search.clear,
       );
     }
     if (widget.onEdit == null) {
-      return const _Nothing(message: 'Burada gösterilecek ürün yok.');
+      return _Nothing(message: s.products.nothingToShow);
     }
     if (area != null) {
       final first = needed.firstWhere(
@@ -330,26 +336,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
         orElse: () => area.categories.first,
       );
       return _Nothing(
-        message: 'Bu bölgede ürünün yok.',
-        action: 'Ürün ekle',
+        message: s.products.noProductsIn(area),
+        action: s.products.addProduct,
         onAction: () => _add(first),
       );
     }
     return _Nothing(
-      message: 'Henüz ürün eklemedin.',
-      action: 'Ürün ekle',
+      message: s.products.noProductsYet,
+      action: s.products.addProduct,
       onAction: _add,
     );
-  }
-
-  /// "8 ürün · görünümlerin için 4 ürün eksik".
-  static String _countLine(int products, int needed) {
-    final count =
-        products == 0 ? 'Henüz ürün yok' : '$products$nbspürün';
-    if (needed == 0) {
-      return products == 0 ? count : '$count · görünümlerin için eksik yok';
-    }
-    return '$count · görünümlerin için $needed$nbspürün eksik';
   }
 
   /// [products] in the order of their categories, the user's own order
@@ -380,6 +376,7 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
@@ -392,7 +389,7 @@ class _SearchField extends StatelessWidget {
       cursorColor: GlowColors.primary,
       style: text.bodyLarge?.copyWith(height: 1.3, color: GlowColors.ink),
       decoration: InputDecoration(
-        hintText: 'Ürün ya da renk ara',
+        hintText: s.products.searchHint,
         hintStyle: text.bodyLarge?.copyWith(
           height: 1.3,
           color: GlowColors.inkFaint,
@@ -412,7 +409,7 @@ class _SearchField extends StatelessWidget {
             ? null
             : IconButton(
                 onPressed: controller.clear,
-                tooltip: 'Aramayı temizle',
+                tooltip: s.products.clearSearch,
                 icon: const GlowLineIcon(
                   GlowIconShape.close,
                   size: 18,
@@ -451,13 +448,15 @@ class _GroupSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final onChange = this.onChange;
     final onRemove = this.onRemove;
     final onAdd = this.onAdd;
     final counts = [
-      if (group.owned.isNotEmpty) '${group.owned.length}$nbspürün',
-      if (group.missing.isNotEmpty) '${group.missing.length}${nbsp}eksik',
+      if (group.owned.isNotEmpty) s.products.productCount(group.owned.length),
+      if (group.missing.isNotEmpty)
+        s.products.missingCount(group.missing.length),
     ].join(' · ');
 
     final rows = <Widget>[
@@ -471,7 +470,7 @@ class _GroupSection extends StatelessWidget {
       for (final category in group.missing)
         _MissingRow(
           category: category,
-          note: skippedStepsNote(category, looks),
+          note: skippedStepsNote(s, category, looks),
           onAdd: onAdd == null ? null : () => onAdd(category),
         ),
     ];
@@ -485,7 +484,7 @@ class _GroupSection extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text(group.area.label, style: text.titleMedium),
+              child: Text(group.area.label(s), style: text.titleMedium),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -557,10 +556,12 @@ class _ProductRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final onRemove = this.onRemove;
-    final shade = product.shade;
-    final usesText = uses == 0 ? null : '$uses${nbsp}görünümde';
+    final name = product.displayName(s);
+    final shade = product.displayShade(s);
+    final usesText = uses == 0 ? null : s.products.usedIn(uses);
     final stacked = _stacked(context);
 
     final content = ConstrainedBox(
@@ -576,10 +577,10 @@ class _ProductRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(product.name, style: text.titleMedium),
+                  Text(name, style: text.titleMedium),
                   const SizedBox(height: 1),
                   Text(
-                    [?shade, product.form.label].join(' · '),
+                    [?shade, product.form.label(s)].join(' · '),
                     style: text.labelMedium,
                   ),
                   if (stacked && usesText != null)
@@ -602,14 +603,14 @@ class _ProductRow extends StatelessWidget {
     final Widget row = Semantics(
       button: onTap != null,
       label: [
-        product.name,
+        name,
         ?shade,
-        product.form.label,
-        if (uses > 0) '$uses görünümde kullanılıyor',
+        product.form.label(s),
+        if (uses > 0) s.products.usedInSpoken(uses),
       ].join(', '),
       customSemanticsActions: onRemove == null
           ? null
-          : {const CustomSemanticsAction(label: 'Çıkar'): onRemove},
+          : {CustomSemanticsAction(label: s.products.remove): onRemove},
       // Its own colour, so the red of a swipe shows only beside it.
       child: Material(
         color: GlowColors.surface,
@@ -654,7 +655,7 @@ class _RemoveBackground extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                'Çıkar',
+                GlowStrings.of(context).products.remove,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontSize: 11.5,
                       height: 1.2,
@@ -684,6 +685,7 @@ class _MissingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final stacked = _stacked(context);
     final add = onAdd == null
@@ -696,7 +698,7 @@ class _MissingRow extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               child: Text(
-                'Ekle',
+                s.products.add,
                 style: text.labelMedium?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -732,7 +734,7 @@ class _MissingRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(category.label, style: text.titleMedium),
+                  Text(category.label(s), style: text.titleMedium),
                   const SizedBox(height: 1),
                   Text(note, style: text.labelMedium),
                   if (stacked && add != null) ...[
@@ -754,8 +756,11 @@ class _MissingRow extends StatelessWidget {
     return Semantics(
       button: onAdd != null,
       label: [
-        if (onAdd != null) '${category.label} ekle' else category.label,
-        'Sende yok',
+        if (onAdd != null)
+          s.products.addCategory(category.label(s))
+        else
+          category.label(s),
+        s.products.notOwned,
         note,
       ].join('. '),
       child: Material(

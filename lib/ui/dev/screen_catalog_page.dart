@@ -7,6 +7,7 @@ import '../data/look_progress.dart';
 import '../data/look_repository.dart';
 import '../data/mock_data.dart';
 import '../data/product_list.dart';
+import '../l10n/glow_strings.dart';
 import '../screens/eye_guide/eye_guide_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/looks/look_detail_screen.dart';
@@ -14,14 +15,29 @@ import '../screens/looks/looks_screen.dart';
 import '../screens/products/product_sheet.dart';
 import '../screens/products/products_screen.dart';
 import '../screens/scan_result/scan_result_screen.dart';
+import '../screens/settings/language_screen.dart';
+import '../screens/settings/settings_screen.dart';
 import '../screens/step/step_screen.dart';
 import '../theme/glow_colors.dart';
 import '../widgets/glow_nav_bar.dart';
 
+/// pubspec.yaml's version, for the settings page. Reading it at run time
+/// needs a package the app does not have yet.
+const _appVersion = '1.0.0';
+
+/// [tr] or [en], whichever the app is in: the menu's own words. The menu is
+/// not part of the product, so they are not in l10n/.
+String _pick(GlowStrings s, String tr, String en) =>
+    s.language == GlowLanguage.tr ? tr : en;
+
 /// Developer menu: opens each screen on its own, without the camera, and
 /// checks that the mock data loads. Not part of the product.
 class ScreenCatalogPage extends StatefulWidget {
-  const ScreenCatalogPage({super.key});
+  const ScreenCatalogPage({super.key, required this.language});
+
+  /// The language picked in the settings, null to follow the phone. The app
+  /// above listens to it.
+  final ValueNotifier<GlowLanguage?> language;
 
   @override
   State<ScreenCatalogPage> createState() => _ScreenCatalogPageState();
@@ -33,35 +49,55 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final s = GlowStrings.of(context);
+    String t(String tr, String en) => _pick(s, tr, en);
 
-    // Screens of the UI package, in HANDOFF order. A screen gets its opener
-    // here once it is built.
+    // Screens of the UI package, in HANDOFF order, then the ones added
+    // since. A screen gets its opener here once it is built.
     final screens = <(String, String, VoidCallback?)>[
-      ('Yüz tarama sonucu', 'Yüz profili, iki öneri, devam', _openScanResult),
       (
-        'Ana ekran',
-        'Kaldığın yer, görünümler, kısayollar',
+        t('Yüz tarama sonucu', 'Face scan result'),
+        t('Yüz profili, iki öneri, devam', 'Face profile, two tips, continue'),
+        _openScanResult,
+      ),
+      (
+        t('Ana ekran', 'Home'),
+        t(
+          'Kaldığın yer, görünümler, kısayollar',
+          'Where you left off, looks, shortcuts',
+        ),
         () => _openTabs(GlowTab.home),
       ),
       (
-        'Görünümler',
-        'Liste, filtre, görünüm ayrıntısı',
+        t('Görünümler', 'Looks'),
+        t('Liste, filtre, görünüm ayrıntısı', 'List, filters, a look’s page'),
         () => _openTabs(GlowTab.looks),
       ),
       (
-        'Ürünlerim',
-        'Bölgelere göre ürünler, ara, ekle, çıkar',
+        t('Ürünlerim', 'My products'),
+        t(
+          'Bölgelere göre ürünler, ara, ekle, çıkar',
+          'Products by area: search, add, remove',
+        ),
         () => _openTabs(GlowTab.products),
       ),
       (
-        'Adım ekranı',
-        'Adım adım uygulama, yüz alanı',
+        t('Adım ekranı', 'Step screen'),
+        t('Adım adım uygulama, yüz alanı', 'Step by step, with the face area'),
         _openStepScreen,
       ),
       (
-        'Göz rehberi',
-        'Göz tipi, eyeliner stilleri, oranlar',
+        t('Göz rehberi', 'Eye guide'),
+        t(
+          'Göz tipi, eyeliner stilleri, oranlar',
+          'Eye shape, eyeliner styles, proportions',
+        ),
         () => _openTabs(GlowTab.eyeGuide),
+      ),
+      (
+        t('Ayarlar', 'Settings'),
+        t('Yüzün, dil, sürüm', 'Your face, language, version'),
+        () => _openSettings(context, language: widget.language, say: _say),
       ),
     ];
 
@@ -73,29 +109,38 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
             Text('GlowGuide', style: text.headlineMedium),
             const SizedBox(height: 4),
             Text(
-              'Geliştirici menüsü: ekranlar kamerasız, örnek verilerle açılır.',
+              t(
+                'Geliştirici menüsü: ekranlar kamerasız, örnek verilerle açılır.',
+                'Developer menu: the screens open without the camera, on '
+                    'sample data.',
+              ),
               style: text.bodyMedium,
             ),
             const SizedBox(height: 20),
             for (final (title, subtitle, open) in screens)
               _ScreenTile(title: title, subtitle: subtitle, onTap: open),
             const SizedBox(height: 24),
-            Text('Veri kontrolü', style: text.titleMedium),
+            Text(t('Veri kontrolü', 'Data check'), style: text.titleMedium),
             const SizedBox(height: 8),
             FutureBuilder<List<Look>>(
               future: _looks,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return _DataCard(
-                    lines: ['Görünümler okunamadı:', '${snapshot.error}'],
+                    lines: [
+                      t('Görünümler okunamadı:', 'The looks could not be read:'),
+                      '${snapshot.error}',
+                    ],
                     isError: true,
                   );
                 }
                 final looks = snapshot.data;
                 if (looks == null) {
-                  return const _DataCard(lines: ['Görünümler okunuyor…']);
+                  return _DataCard(
+                    lines: [t('Görünümler okunuyor…', 'Reading the looks…')],
+                  );
                 }
-                return _DataCard(lines: _summary(looks));
+                return _DataCard(lines: _summary(s, looks));
               },
             ),
           ],
@@ -107,51 +152,56 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
   void _openScanResult() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (routeContext) => ScanResultScreen(
-          profile: mockFaceProfile,
-          onRescan: () => _say('Kamera henüz bağlı değil.'),
-          onContinue: (profile) {
-            Navigator.of(routeContext).pop();
-            _say('Devam edilen profil: ${_profileLine(profile)}');
-          },
-        ),
+        builder: (routeContext) {
+          final s = GlowStrings.of(routeContext);
+          return ScanResultScreen(
+            profile: mockFaceProfile,
+            onRescan: () => _say(s.cameraNotConnected),
+            onContinue: (profile) {
+              Navigator.of(routeContext).pop();
+              _say(
+                _pick(s, 'Devam edilen profil: ', 'Going on with: ') +
+                    _profileLine(s, profile),
+              );
+            },
+          );
+        },
       ),
     );
   }
 
-  /// The bundled looks and the mock ones, or null when the bundled ones
-  /// cannot be read.
-  Future<List<Look>?> _allLooks() async {
+  /// The looks bundled with the app, or null when they cannot be read.
+  Future<List<Look>?> _bundledLooks() async {
     try {
-      return [...await _looks, ...mockExtraLooks];
+      return await _looks;
     } on Object {
-      _say('Görünümler okunamadı.');
+      if (mounted) {
+        final s = GlowStrings.of(context);
+        _say(_pick(s, 'Görünümler okunamadı.', 'The looks could not be read.'));
+      }
       return null;
     }
   }
 
-  /// Clean Girl, which the menu's screens show as started.
-  static Look _cleanGirl(List<Look> looks) => looks.firstWhere(
-        (look) => look.id == 'clean_girl',
-        orElse: () => looks.first,
-      );
-
   /// The step screen on Clean Girl's third step, the first two done, with
   /// the mock products.
   Future<void> _openStepScreen() async {
-    final looks = await _allLooks();
-    if (looks == null || !mounted) return;
-    final look = _cleanGirl(looks);
+    final bundled = await _bundledLooks();
+    if (bundled == null || !mounted) return;
 
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (routeContext) => StepScreen(
-          look: look,
-          products: mockProducts,
-          startStep: 2,
-          doneSteps: 2,
-          onFinished: () => _say('${look.name} bitti.'),
-        ),
+        builder: (routeContext) {
+          final s = GlowStrings.of(routeContext);
+          final look = _cleanGirl([...bundled, ...mockExtraLooks(s.language)]);
+          return StepScreen(
+            look: look,
+            products: mockProducts(s.language),
+            startStep: 2,
+            doneSteps: 2,
+            onFinished: () => _say(s.lookFinished(look.name)),
+          );
+        },
       ),
     );
   }
@@ -159,16 +209,15 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
   /// The main screens on [tab], with the bundled looks and the mock ones,
   /// Clean Girl left at its third step.
   Future<void> _openTabs(GlowTab tab) async {
-    final looks = await _allLooks();
-    if (looks == null || !mounted) return;
-    final started = _cleanGirl(looks);
+    final bundled = await _bundledLooks();
+    if (bundled == null || !mounted) return;
 
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (routeContext) => _MainTabs(
           initialTab: tab,
-          looks: looks,
-          progress: LookProgress(look: started, doneSteps: 2),
+          bundled: bundled,
+          language: widget.language,
           say: _say,
         ),
       ),
@@ -181,49 +230,123 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  List<String> _summary(List<Look> looks) {
+  List<String> _summary(GlowStrings s, List<Look> bundled) {
+    final products = mockProducts(s.language);
+    final extra = mockExtraLooks(s.language);
     return [
-      'Yüz profili: ${_profileLine(mockFaceProfile)}',
-      'Ürünler: ${mockProducts.length}',
-      'Görünümler: ${looks.length} dosyadan, '
-          '${mockExtraLooks.length} örnek',
-      for (final look in [...looks, ...mockExtraLooks]) _lookLine(look),
+      _pick(s, 'Yüz profili: ', 'Face profile: ') +
+          _profileLine(s, mockFaceProfile),
+      _pick(s, 'Ürünler: ${products.length}', 'Products: ${products.length}'),
+      _pick(
+        s,
+        'Görünümler: ${bundled.length} dosyadan, ${extra.length} örnek',
+        'Looks: ${bundled.length} from files, ${extra.length} samples',
+      ),
+      for (final look in [...bundled, ...extra]) _lookLine(s, look, products),
     ];
   }
 
-  String _profileLine(FaceProfile profile) =>
-      '${profile.faceShape.label} · ${profile.eyeShape.label} · '
-      '${profile.skinType.label} · ${profile.undertone.label}';
+  String _profileLine(GlowStrings s, FaceProfile profile) =>
+      '${profile.faceShape.label(s)} · ${profile.eyeShape.label(s)} · '
+      '${profile.skinType.label(s)} · ${profile.undertone.label(s)}';
 
-  String _lookLine(Look look) {
-    final doable = look.stepCount - missingSteps(look, mockProducts).length;
-    final toBuy = missingCategories(look, mockProducts);
-    final missingText = toBuy.isEmpty
-        ? ''
-        : ' · eksik: ${toBuy.map((category) => category.label).join(', ')}';
-    return '${look.name} (${look.difficulty.label}): ${look.stepCount} adım, '
-        '$doable tanesi elindeki ürünlerle$missingText';
+  String _lookLine(GlowStrings s, Look look, List<UserProduct> products) {
+    final doable = look.stepCount - missingSteps(look, products).length;
+    final toBuy = [
+      for (final category in missingCategories(look, products))
+        category.label(s),
+    ];
+    final head = '${look.name} (${look.difficulty.label(s)}): '
+        '${s.steps(look.stepCount)}, ';
+    return _pick(
+      s,
+      '$head$doable tanesi elindeki ürünlerle'
+          '${toBuy.isEmpty ? '' : ' · eksik: ${toBuy.join(', ')}'}',
+      '$head$doable with the products you have'
+          '${toBuy.isEmpty ? '' : ' · missing: ${toBuy.join(', ')}'}',
+    );
   }
+}
+
+/// Clean Girl, which the menu's screens show as started.
+Look _cleanGirl(List<Look> looks) => looks.firstWhere(
+      (look) => look.id == 'clean_girl',
+      orElse: () => looks.first,
+    );
+
+/// The settings page over the screen of [context], with the language page
+/// and the face profile behind its rows. The language picked there goes to
+/// [language], which the app listens to.
+void _openSettings(
+  BuildContext context, {
+  required ValueNotifier<GlowLanguage?> language,
+  required ValueChanged<String> say,
+}) {
+  final navigator = Navigator.of(context);
+
+  void openLanguage() => navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => ValueListenableBuilder<GlowLanguage?>(
+            valueListenable: language,
+            builder: (context, picked, _) => LanguageScreen(
+              language: picked,
+              onChanged: (choice) => language.value = choice,
+            ),
+          ),
+        ),
+      );
+
+  void openProfile() => navigator.push(
+        MaterialPageRoute<void>(
+          builder: (routeContext) => ScanResultScreen(
+            profile: mockFaceProfile,
+            onRescan: () =>
+                say(GlowStrings.of(routeContext).cameraNotConnected),
+            onContinue: (_) => Navigator.of(routeContext).pop(),
+          ),
+        ),
+      );
+
+  navigator.push(
+    MaterialPageRoute<void>(
+      builder: (_) => ValueListenableBuilder<GlowLanguage?>(
+        valueListenable: language,
+        builder: (context, picked, _) => SettingsScreen(
+          profile: mockFaceProfile,
+          language: picked,
+          appVersion: _appVersion,
+          onOpenProfile: openProfile,
+          onRescan: () => say(GlowStrings.of(context).cameraNotConnected),
+          onOpenLanguage: openLanguage,
+        ),
+      ),
+    ),
+  );
 }
 
 /// The home, looks, products and eye guide screens as the tabs of one page,
 /// so the bottom bar and "Tümü" move between them, a look opens its page,
 /// and its steps open the step screen, as do a style's steps in the eye
-/// guide. The products start as the mock ones; adding or removing one shows
-/// at once on every screen, the open look's page included. So do the steps
-/// finished on the step screen. Actions that have no screen yet say so in a
-/// message.
+/// guide. The gear on the home screen opens the settings. The products
+/// start as the mock ones; adding or removing one shows at once on every
+/// screen, the open look's page included. So do the steps finished on the
+/// step screen, and a language picked in the settings. Actions that have
+/// no screen yet say so in a message.
 class _MainTabs extends StatefulWidget {
   const _MainTabs({
     required this.initialTab,
-    required this.looks,
-    required this.progress,
+    required this.bundled,
+    required this.language,
     required this.say,
   });
 
   final GlowTab initialTab;
-  final List<Look> looks;
-  final LookProgress progress;
+
+  /// The looks bundled with the app; the mock ones are added in the app's
+  /// language.
+  final List<Look> bundled;
+
+  final ValueNotifier<GlowLanguage?> language;
 
   /// Shows a message.
   final ValueChanged<String> say;
@@ -235,14 +358,21 @@ class _MainTabs extends StatefulWidget {
 class _MainTabsState extends State<_MainTabs> {
   late GlowTab _tab = widget.initialTab;
 
-  /// The user's products, shared by every screen of the page.
-  final _products = ValueNotifier<List<UserProduct>>(mockProducts);
+  /// The user's products, shared by every screen of the page. A mock one
+  /// the user has not changed is shown in the app's language (see
+  /// [_shownProducts]).
+  final _products =
+      ValueNotifier<List<UserProduct>>(mockProducts(GlowLanguage.tr));
 
   /// The look in progress and how far the user got; moves on as steps are
   /// finished on the step screen.
-  late final _progress = ValueNotifier<LookProgress>(widget.progress);
+  late final _progress = ValueNotifier<LookProgress>(
+    LookProgress(look: _cleanGirl(widget.bundled), doneSteps: 2),
+  );
 
   late final _changes = Listenable.merge([_products, _progress]);
+
+  final _looks = <GlowLanguage, List<Look>>{};
 
   @override
   void dispose() {
@@ -255,21 +385,65 @@ class _MainTabsState extends State<_MainTabs> {
 
   void _edit(ProductListEdit edit) => _products.value = edit(_products.value);
 
+  /// The bundled looks and the mock ones in [language].
+  List<Look> _looksIn(GlowLanguage language) => _looks[language] ??= [
+        ...widget.bundled,
+        ...mockExtraLooks(language),
+      ];
+
+  /// [look] in [language]: a mock look is written in each.
+  Look _lookIn(GlowLanguage language, Look look) => _looksIn(language)
+      .firstWhere((other) => other.id == look.id, orElse: () => look);
+
+  LookProgress _progressIn(GlowLanguage language) {
+    final progress = _progress.value;
+    return LookProgress(
+      look: _lookIn(language, progress.look),
+      doneSteps: progress.doneSteps,
+    );
+  }
+
+  /// The products, the mock ones the user has not changed in [language], so
+  /// the developer menu reads in one language.
+  List<UserProduct> _shownProducts(GlowLanguage language) {
+    final mocks = {
+      for (final made in GlowLanguage.values)
+        made: {for (final product in mockProducts(made)) product.id: product},
+    };
+    return [
+      for (final product in _products.value)
+        if (mocks.values.any((byId) => _same(product, byId[product.id])))
+          mocks[language]![product.id]!
+        else
+          product,
+    ];
+  }
+
+  static bool _same(UserProduct a, UserProduct? b) =>
+      b != null &&
+      a.id == b.id &&
+      a.name == b.name &&
+      a.category == b.category &&
+      a.form == b.form &&
+      a.shade == b.shade &&
+      a.swatchColor == b.swatchColor;
+
   /// The add sheet over the screen of [context], from the home screen's
   /// shortcut or a look's empty product slot.
   Future<void> _addProduct(
     BuildContext context, {
     ProductCategory? category,
   }) async {
+    final s = GlowStrings.of(context);
     final product = await showAddProductSheet(
       context: context,
-      looks: widget.looks,
-      products: _products.value,
+      looks: _looksIn(s.language),
+      products: _shownProducts(s.language),
       category: category,
     );
     if (product == null) return;
     _edit(addProduct(product));
-    widget.say('${product.name} eklendi');
+    widget.say(s.productAdded(product.name));
   }
 
   /// Steps finished on [look], as the page counts them; 0 unless it is the
@@ -284,20 +458,25 @@ class _MainTabsState extends State<_MainTabs> {
       MaterialPageRoute<void>(
         builder: (routeContext) => ListenableBuilder(
           listenable: _changes,
-          builder: (context, _) => LookDetailScreen(
-            look: look,
-            products: _products.value,
-            doneSteps: _doneOn(look),
-            onStart: (step) => _openSteps(
-              routeContext,
-              look,
-              from: step,
-              done: _doneOn(look),
-            ),
-            onRestart: () => _openSteps(routeContext, look, from: 0, done: 0),
-            onAddProduct: (category) =>
-                _addProduct(routeContext, category: category),
-          ),
+          builder: (context, _) {
+            final language = GlowStrings.of(context).language;
+            final shown = _lookIn(language, look);
+            return LookDetailScreen(
+              look: shown,
+              products: _shownProducts(language),
+              doneSteps: _doneOn(shown),
+              onStart: (step) => _openSteps(
+                routeContext,
+                shown,
+                from: step,
+                done: _doneOn(shown),
+              ),
+              onRestart: () =>
+                  _openSteps(routeContext, shown, from: 0, done: 0),
+              onAddProduct: (category) =>
+                  _addProduct(routeContext, category: category),
+            );
+          },
         ),
       ),
     );
@@ -314,15 +493,19 @@ class _MainTabsState extends State<_MainTabs> {
   }) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => StepScreen(
-          look: look,
-          products: _products.value,
-          startStep: from,
-          doneSteps: done,
-          onProgress: (doneSteps) => _progress.value =
-              LookProgress(look: look, doneSteps: doneSteps),
-          onFinished: () => widget.say('${look.name} bitti.'),
-        ),
+        builder: (routeContext) {
+          final s = GlowStrings.of(routeContext);
+          final shown = _lookIn(s.language, look);
+          return StepScreen(
+            look: shown,
+            products: _shownProducts(s.language),
+            startStep: from,
+            doneSteps: done,
+            onProgress: (doneSteps) => _progress.value =
+                LookProgress(look: shown, doneSteps: doneSteps),
+            onFinished: () => widget.say(s.lookFinished(shown.name)),
+          );
+        },
       ),
     );
   }
@@ -333,11 +516,14 @@ class _MainTabsState extends State<_MainTabs> {
   void _practice(BuildContext context, Look look) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => StepScreen(
-          look: look,
-          products: _products.value,
-          onFinished: () => widget.say('${look.name} bitti.'),
-        ),
+        builder: (routeContext) {
+          final s = GlowStrings.of(routeContext);
+          return StepScreen(
+            look: look,
+            products: _shownProducts(s.language),
+            onFinished: () => widget.say(s.lookFinished(look.name)),
+          );
+        },
       ),
     );
   }
@@ -345,9 +531,13 @@ class _MainTabsState extends State<_MainTabs> {
   /// Home's "Devam et": the next step of the look in progress, or the
   /// look's page once every step the user can do is done.
   void _continue(BuildContext context) {
-    final progress = _progress.value;
-    final next =
-        nextStepIndex(progress.look, _products.value, progress.doneSteps);
+    final language = GlowStrings.of(context).language;
+    final progress = _progressIn(language);
+    final next = nextStepIndex(
+      progress.look,
+      _shownProducts(language),
+      progress.doneSteps,
+    );
     if (next == null) {
       _openLook(progress.look);
     } else {
@@ -362,14 +552,17 @@ class _MainTabsState extends State<_MainTabs> {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
+
     return ListenableBuilder(
       listenable: _changes,
       builder: (context, _) {
-        final products = _products.value;
-        final progress = _progress.value;
+        final looks = _looksIn(s.language);
+        final products = _shownProducts(s.language);
+        final progress = _progressIn(s.language);
         return switch (_tab) {
           GlowTab.looks => LooksScreen(
-              looks: widget.looks,
+              looks: looks,
               products: products,
               progress: progress,
               onOpenLook: _openLook,
@@ -377,7 +570,7 @@ class _MainTabsState extends State<_MainTabs> {
             ),
           GlowTab.products => ProductsScreen(
               products: products,
-              looks: widget.looks,
+              looks: looks,
               onEdit: _edit,
               onTabSelected: _select,
             ),
@@ -388,15 +581,20 @@ class _MainTabsState extends State<_MainTabs> {
             ),
           _ => HomeScreen(
               profile: mockFaceProfile,
-              looks: widget.looks,
+              looks: looks,
               products: products,
               progress: progress,
-              onScan: () => widget.say('Kamera henüz bağlı değil.'),
+              onScan: () => widget.say(s.cameraNotConnected),
               onAddProduct: () => _addProduct(context),
               onContinue: () => _continue(context),
               onOpenLook: _openLook,
               onSeeAllLooks: () => _select(GlowTab.looks),
               onTabSelected: _select,
+              onOpenSettings: () => _openSettings(
+                context,
+                language: widget.language,
+                say: widget.say,
+              ),
             ),
         };
       },
@@ -416,6 +614,7 @@ class _ScreenTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final s = GlowStrings.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -441,7 +640,10 @@ class _ScreenTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 if (onTap == null)
-                  Text('henüz yok', style: text.labelSmall)
+                  Text(
+                    _pick(s, 'henüz yok', 'not yet'),
+                    style: text.labelSmall,
+                  )
                 else
                   const Icon(
                     Icons.chevron_right_rounded,

@@ -1,4 +1,5 @@
 import '../../models/look.dart';
+import '../l10n/glow_strings.dart';
 
 // Stand-in data until the camera and analysis side is connected.
 
@@ -12,74 +13,79 @@ const mockFaceProfile = FaceProfile(
 );
 
 /// The user's products, after the "my products" frame of the design canvas.
+/// Names and shades are what the user typed, so they are in the user's
+/// language: one set for each, so the developer menu reads in one language.
 ///
 /// There is deliberately no highlighter, so the Clean Girl look shows how a
 /// step the user has no product for is skipped.
-const mockProducts = <UserProduct>[
-  UserProduct(
-    id: 'p-foundation',
-    name: 'Fondöten',
-    category: ProductCategory.foundation,
-    form: ProductForm.liquid,
-    shade: 'W2',
-    swatchColor: 0xFFE9CDB9,
-  ),
-  UserProduct(
-    id: 'p-concealer',
-    name: 'Kapatıcı',
-    category: ProductCategory.concealer,
-    form: ProductForm.liquid,
-    shade: 'W2 · yarı mat',
-    swatchColor: 0xFFEFDDD5,
-  ),
-  UserProduct(
-    id: 'p-bronzer',
-    name: 'Bronzer',
-    category: ProductCategory.bronzer,
-    form: ProductForm.powder,
-    shade: 'Soğuk ton',
-    swatchColor: 0xFFD9BBA9,
-  ),
-  UserProduct(
-    id: 'p-blush',
-    name: 'Allık',
-    category: ProductCategory.blush,
-    form: ProductForm.cream,
-    shade: 'Soğuk pembe',
-    swatchColor: 0xFFCF8F96,
-  ),
-  UserProduct(
-    id: 'p-brow',
-    name: 'Kaş kalemi',
-    category: ProductCategory.browPencil,
-    form: ProductForm.pencil,
-    shade: 'Açık kahve',
-    swatchColor: 0xFF8A6A58,
-  ),
-  UserProduct(
-    id: 'p-liner',
-    name: 'Eyeliner',
-    category: ProductCategory.eyeliner,
-    form: ProductForm.pencil,
-    shade: 'Siyah',
-    swatchColor: 0xFF2C2226,
-  ),
-  UserProduct(
-    id: 'p-mascara',
-    name: 'Maskara',
-    category: ProductCategory.mascara,
-    form: ProductForm.liquid,
-    shade: 'Siyah',
-    swatchColor: 0xFF1E1A1B,
-  ),
-  UserProduct(
-    id: 'p-balm',
-    name: 'Dudak balmı',
-    category: ProductCategory.lipBalm,
-    form: ProductForm.stick,
-    shade: 'Renksiz',
-  ),
-];
+List<UserProduct> mockProducts(GlowLanguage language) {
+  String t(String tr, String en) => language == GlowLanguage.tr ? tr : en;
+  return [
+    UserProduct(
+      id: 'p-foundation',
+      name: t('Fondöten', 'Foundation'),
+      category: ProductCategory.foundation,
+      form: ProductForm.liquid,
+      shade: 'W2',
+      swatchColor: 0xFFE9CDB9,
+    ),
+    UserProduct(
+      id: 'p-concealer',
+      name: t('Kapatıcı', 'Concealer'),
+      category: ProductCategory.concealer,
+      form: ProductForm.liquid,
+      shade: t('W2 · yarı mat', 'W2 · semi-matte'),
+      swatchColor: 0xFFEFDDD5,
+    ),
+    UserProduct(
+      id: 'p-bronzer',
+      name: 'Bronzer',
+      category: ProductCategory.bronzer,
+      form: ProductForm.powder,
+      shade: t('Soğuk ton', 'Cool tone'),
+      swatchColor: 0xFFD9BBA9,
+    ),
+    UserProduct(
+      id: 'p-blush',
+      name: t('Allık', 'Blush'),
+      category: ProductCategory.blush,
+      form: ProductForm.cream,
+      shade: t('Soğuk pembe', 'Cool pink'),
+      swatchColor: 0xFFCF8F96,
+    ),
+    UserProduct(
+      id: 'p-brow',
+      name: t('Kaş kalemi', 'Brow pencil'),
+      category: ProductCategory.browPencil,
+      form: ProductForm.pencil,
+      shade: t('Açık kahve', 'Light brown'),
+      swatchColor: 0xFF8A6A58,
+    ),
+    UserProduct(
+      id: 'p-liner',
+      name: 'Eyeliner',
+      category: ProductCategory.eyeliner,
+      form: ProductForm.pencil,
+      shade: t('Siyah', 'Black'),
+      swatchColor: 0xFF2C2226,
+    ),
+    UserProduct(
+      id: 'p-mascara',
+      name: t('Maskara', 'Mascara'),
+      category: ProductCategory.mascara,
+      form: ProductForm.liquid,
+      shade: t('Siyah', 'Black'),
+      swatchColor: 0xFF1E1A1B,
+    ),
+    UserProduct(
+      id: 'p-balm',
+      name: t('Dudak balmı', 'Lip balm'),
+      category: ProductCategory.lipBalm,
+      form: ProductForm.stick,
+      shade: t('Renksiz', 'Clear'),
+    ),
+  ];
+}
 
 /// Looks shown next to the bundled ones (only Clean Girl so far), so the
 /// home screen's grid has something to show. Chosen against [mockProducts]:
@@ -88,202 +94,280 @@ const mockProducts = <UserProduct>[
 ///
 /// To be replaced by JSON files under assets/looks/ once the content is
 /// written.
-const mockExtraLooks = <Look>[
-  Look(
-    id: 'messy_look',
-    name: 'Messy Look',
-    description: 'Dağınık eyeliner, bronz yanaklar; özenli ama zahmetsiz.',
-    accentColor: 0xFFE9DDD0,
-    steps: [
-      LookStep(
-        id: 'base',
-        title: 'İnce fondöten',
-        instruction: 'Fondöteni yüzün ortasından dışa doğru ince bir kat yay.',
-        zones: [ZoneId.wholeFace],
-        category: ProductCategory.foundation,
-        estimatedSeconds: 60,
+List<Look> mockExtraLooks(GlowLanguage language) {
+  String t(String tr, String en) => language == GlowLanguage.tr ? tr : en;
+  return [
+    Look(
+      id: 'messy_look',
+      name: 'Messy Look',
+      description: t(
+        'Dağınık eyeliner, bronz yanaklar; özenli ama zahmetsiz.',
+        'Smudged liner, bronzed cheeks; put-together but effortless.',
       ),
-      LookStep(
-        id: 'conceal',
-        title: 'Kapatıcı',
-        instruction: 'Göz altına az miktarda sür, parmak ucuyla tamponla.',
-        zones: [ZoneId.underEyeLeft, ZoneId.underEyeRight],
-        category: ProductCategory.concealer,
-        estimatedSeconds: 45,
+      accentColor: 0xFFE9DDD0,
+      steps: [
+        LookStep(
+          id: 'base',
+          title: t('İnce fondöten', 'Sheer foundation'),
+          instruction: t(
+            'Fondöteni yüzün ortasından dışa doğru ince bir kat yay.',
+            'Spread a thin layer of foundation from the center of your face '
+                'outward.',
+          ),
+          zones: [ZoneId.wholeFace],
+          category: ProductCategory.foundation,
+          estimatedSeconds: 60,
+        ),
+        LookStep(
+          id: 'conceal',
+          title: t('Kapatıcı', 'Concealer'),
+          instruction: t(
+            'Göz altına az miktarda sür, parmak ucuyla tamponla.',
+            'Dab a little under your eyes and pat it in with a fingertip.',
+          ),
+          zones: [ZoneId.underEyeLeft, ZoneId.underEyeRight],
+          category: ProductCategory.concealer,
+          estimatedSeconds: 45,
+        ),
+        LookStep(
+          id: 'bronzer',
+          title: 'Bronzer',
+          instruction: t(
+            'Elmacık kemiğinin altına ve şakaklara hafifçe sür.',
+            'Sweep it lightly under your cheekbones and onto your temples.',
+          ),
+          zones: [
+            ZoneId.cheekboneLeft,
+            ZoneId.cheekboneRight,
+            ZoneId.templeLeft,
+            ZoneId.templeRight,
+          ],
+          category: ProductCategory.bronzer,
+          estimatedSeconds: 75,
+        ),
+        LookStep(
+          id: 'blush',
+          title: t('Krem allık', 'Cream blush'),
+          instruction: t(
+            'Yanakların en dolgun yerine sür, şakağa doğru dağıt.',
+            'Apply it to the fullest part of your cheeks and blend up toward '
+                'your temples.',
+          ),
+          zones: [ZoneId.cheekLeft, ZoneId.cheekRight],
+          category: ProductCategory.blush,
+          preferredForm: ProductForm.cream,
+          estimatedSeconds: 40,
+        ),
+        LookStep(
+          id: 'smudge',
+          title: t('Dağınık eyeliner', 'Smudged liner'),
+          instruction: t(
+            'Kirpik dibine kalemle çiz, sonra parmakla dağıt.',
+            'Draw along your lash line with the pencil, then smudge it with a '
+                'finger.',
+          ),
+          zones: [ZoneId.lashLineLeft, ZoneId.lashLineRight],
+          category: ProductCategory.eyeliner,
+          preferredForm: ProductForm.pencil,
+          estimatedSeconds: 120,
+        ),
+        LookStep(
+          id: 'mascara',
+          title: t('Maskara', 'Mascara'),
+          instruction: t(
+            'Kirpik dibinden uca doğru tek kat sür.',
+            'Apply one coat from root to tip.',
+          ),
+          zones: [ZoneId.lashLineLeft, ZoneId.lashLineRight],
+          category: ProductCategory.mascara,
+          estimatedSeconds: 60,
+        ),
+      ],
+    ),
+    Look(
+      id: 'smokey_eye',
+      name: 'Smokey Eye',
+      description: t(
+        'Koyu, dumanlı gözler ve sade dudaklar.',
+        'Dark, smoky eyes and bare lips.',
       ),
-      LookStep(
-        id: 'bronzer',
-        title: 'Bronzer',
-        instruction: 'Elmacık kemiğinin altına ve şakaklara hafifçe sür.',
-        zones: [
-          ZoneId.cheekboneLeft,
-          ZoneId.cheekboneRight,
-          ZoneId.templeLeft,
-          ZoneId.templeRight,
-        ],
-        category: ProductCategory.bronzer,
-        estimatedSeconds: 75,
+      difficulty: LookDifficulty.medium,
+      accentColor: 0xFFDDD5D9,
+      steps: [
+        LookStep(
+          id: 'base',
+          title: t('Fondöten', 'Foundation'),
+          instruction: t(
+            'İnce bir kat fondötenle cildi eşitle.',
+            'Even out your skin with a thin layer of foundation.',
+          ),
+          zones: [ZoneId.wholeFace],
+          category: ProductCategory.foundation,
+          estimatedSeconds: 90,
+        ),
+        LookStep(
+          id: 'conceal',
+          title: t('Kapatıcı', 'Concealer'),
+          instruction: t(
+            'Göz altına ve göz kapağına ince bir kat sür; '
+                'far kapakta daha iyi tutar.',
+            'Apply a thin layer under your eyes and over your lids; it helps '
+                'the shadow stay put.',
+          ),
+          zones: [
+            ZoneId.underEyeLeft,
+            ZoneId.underEyeRight,
+            ZoneId.eyelidLeft,
+            ZoneId.eyelidRight,
+          ],
+          category: ProductCategory.concealer,
+          estimatedSeconds: 60,
+        ),
+        LookStep(
+          id: 'transition',
+          title: t('Geçiş farı', 'Transition shade'),
+          instruction: t(
+            'Açık kahve farı göz kapağının kıvrımına sür, '
+                'dışa doğru dağıt.',
+            'Sweep a light brown shadow into your crease and blend it outward.',
+          ),
+          zones: [ZoneId.eyelidLeft, ZoneId.eyelidRight],
+          category: ProductCategory.eyeshadow,
+          preferredForm: ProductForm.powder,
+          estimatedSeconds: 180,
+        ),
+        LookStep(
+          id: 'smoke',
+          title: t('Koyu far', 'Dark shadow'),
+          instruction: t(
+            'Koyu farı kirpik dibinden kıvrıma doğru yay, '
+                'kenarlarını yumuşat.',
+            'Work the dark shadow from your lash line up to the crease, then '
+                'soften the edges.',
+          ),
+          zones: [ZoneId.eyelidLeft, ZoneId.eyelidRight],
+          category: ProductCategory.eyeshadow,
+          preferredForm: ProductForm.powder,
+          estimatedSeconds: 240,
+        ),
+        LookStep(
+          id: 'liner',
+          title: 'Eyeliner',
+          instruction: t(
+            'Kirpik dibine ince bir çizgi çek, dış köşede dağıt.',
+            'Draw a thin line along your lash line and smudge it at the outer '
+                'corner.',
+          ),
+          zones: [ZoneId.lashLineLeft, ZoneId.lashLineRight],
+          category: ProductCategory.eyeliner,
+          estimatedSeconds: 120,
+        ),
+        LookStep(
+          id: 'mascara',
+          title: t('Maskara', 'Mascara'),
+          instruction: t(
+            'İki kat sür; katlar arasında kurumasını bekle.',
+            'Apply two coats, letting the first one dry in between.',
+          ),
+          zones: [ZoneId.lashLineLeft, ZoneId.lashLineRight],
+          category: ProductCategory.mascara,
+          estimatedSeconds: 60,
+        ),
+        LookStep(
+          id: 'lips',
+          title: t('Sade dudak', 'Bare lips'),
+          instruction: t(
+            'Dudaklara renksiz ya da ten rengine yakın balm sür.',
+            'Apply a clear or nude balm.',
+          ),
+          zones: [ZoneId.lips],
+          category: ProductCategory.lipBalm,
+          estimatedSeconds: 90,
+        ),
+      ],
+    ),
+    Look(
+      id: 'red_lip',
+      name: t('Kırmızı Ruj', 'Red Lip'),
+      description: t(
+        'Sade bir ten, belirgin kirpik çizgisi ve kırmızı dudak.',
+        'Simple skin, a defined lash line and a red lip.',
       ),
-      LookStep(
-        id: 'blush',
-        title: 'Krem allık',
-        instruction: 'Yanakların en dolgun yerine sür, şakağa doğru dağıt.',
-        zones: [ZoneId.cheekLeft, ZoneId.cheekRight],
-        category: ProductCategory.blush,
-        preferredForm: ProductForm.cream,
-        estimatedSeconds: 40,
-      ),
-      LookStep(
-        id: 'smudge',
-        title: 'Dağınık eyeliner',
-        instruction: 'Kirpik dibine kalemle çiz, sonra parmakla dağıt.',
-        zones: [ZoneId.lashLineLeft, ZoneId.lashLineRight],
-        category: ProductCategory.eyeliner,
-        preferredForm: ProductForm.pencil,
-        estimatedSeconds: 120,
-      ),
-      LookStep(
-        id: 'mascara',
-        title: 'Maskara',
-        instruction: 'Kirpik dibinden uca doğru tek kat sür.',
-        zones: [ZoneId.lashLineLeft, ZoneId.lashLineRight],
-        category: ProductCategory.mascara,
-        estimatedSeconds: 60,
-      ),
-    ],
-  ),
-  Look(
-    id: 'smokey_eye',
-    name: 'Smokey Eye',
-    description: 'Koyu, dumanlı gözler ve sade dudaklar.',
-    difficulty: LookDifficulty.medium,
-    accentColor: 0xFFDDD5D9,
-    steps: [
-      LookStep(
-        id: 'base',
-        title: 'Fondöten',
-        instruction: 'İnce bir kat fondötenle cildi eşitle.',
-        zones: [ZoneId.wholeFace],
-        category: ProductCategory.foundation,
-        estimatedSeconds: 90,
-      ),
-      LookStep(
-        id: 'conceal',
-        title: 'Kapatıcı',
-        instruction: 'Göz altına ve göz kapağına ince bir kat sür; '
-            'far kapakta daha iyi tutar.',
-        zones: [
-          ZoneId.underEyeLeft,
-          ZoneId.underEyeRight,
-          ZoneId.eyelidLeft,
-          ZoneId.eyelidRight,
-        ],
-        category: ProductCategory.concealer,
-        estimatedSeconds: 60,
-      ),
-      LookStep(
-        id: 'transition',
-        title: 'Geçiş farı',
-        instruction: 'Açık kahve farı göz kapağının kıvrımına sür, '
-            'dışa doğru dağıt.',
-        zones: [ZoneId.eyelidLeft, ZoneId.eyelidRight],
-        category: ProductCategory.eyeshadow,
-        preferredForm: ProductForm.powder,
-        estimatedSeconds: 180,
-      ),
-      LookStep(
-        id: 'smoke',
-        title: 'Koyu far',
-        instruction: 'Koyu farı kirpik dibinden kıvrıma doğru yay, '
-            'kenarlarını yumuşat.',
-        zones: [ZoneId.eyelidLeft, ZoneId.eyelidRight],
-        category: ProductCategory.eyeshadow,
-        preferredForm: ProductForm.powder,
-        estimatedSeconds: 240,
-      ),
-      LookStep(
-        id: 'liner',
-        title: 'Eyeliner',
-        instruction: 'Kirpik dibine ince bir çizgi çek, dış köşede dağıt.',
-        zones: [ZoneId.lashLineLeft, ZoneId.lashLineRight],
-        category: ProductCategory.eyeliner,
-        estimatedSeconds: 120,
-      ),
-      LookStep(
-        id: 'mascara',
-        title: 'Maskara',
-        instruction: 'İki kat sür; katlar arasında kurumasını bekle.',
-        zones: [ZoneId.lashLineLeft, ZoneId.lashLineRight],
-        category: ProductCategory.mascara,
-        estimatedSeconds: 60,
-      ),
-      LookStep(
-        id: 'lips',
-        title: 'Sade dudak',
-        instruction: 'Dudaklara renksiz ya da ten rengine yakın balm sür.',
-        zones: [ZoneId.lips],
-        category: ProductCategory.lipBalm,
-        estimatedSeconds: 90,
-      ),
-    ],
-  ),
-  Look(
-    id: 'red_lip',
-    name: 'Kırmızı Ruj',
-    description: 'Sade bir ten, belirgin kirpik çizgisi ve kırmızı dudak.',
-    accentColor: 0xFFF2DAD6,
-    steps: [
-      LookStep(
-        id: 'base',
-        title: 'Fondöten',
-        instruction: 'İnce bir kat fondötenle cildi eşitle.',
-        zones: [ZoneId.wholeFace],
-        category: ProductCategory.foundation,
-        estimatedSeconds: 90,
-      ),
-      LookStep(
-        id: 'conceal',
-        title: 'Kapatıcı',
-        instruction: 'Göz altına ve dudak çevresindeki kızarıklığa sür.',
-        zones: [ZoneId.underEyeLeft, ZoneId.underEyeRight, ZoneId.chin],
-        category: ProductCategory.concealer,
-        estimatedSeconds: 60,
-      ),
-      LookStep(
-        id: 'brows',
-        title: 'Kaşlar',
-        instruction: 'Boşlukları kalemle kısa, ince çizgilerle doldur.',
-        zones: [ZoneId.browLeft, ZoneId.browRight],
-        category: ProductCategory.browPencil,
-        estimatedSeconds: 60,
-      ),
-      LookStep(
-        id: 'liner',
-        title: 'Eyeliner',
-        instruction: 'Kirpik dibine ince bir çizgi çek, dış köşeyi '
-            'hafifçe yukarı kaldır.',
-        zones: [ZoneId.lashLineLeft, ZoneId.lashLineRight],
-        category: ProductCategory.eyeliner,
-        estimatedSeconds: 90,
-      ),
-      LookStep(
-        id: 'lip-liner',
-        title: 'Dudak kalemi',
-        instruction: 'Dudak çizgisini kalemle belirle; köşelerden ortaya '
-            'doğru çalış.',
-        zones: [ZoneId.lips, ZoneId.cupidsBow],
-        category: ProductCategory.lipLiner,
-        estimatedSeconds: 90,
-      ),
-      LookStep(
-        id: 'lipstick',
-        title: 'Kırmızı ruj',
-        instruction: 'Ruju ortadan köşelere sür, kâğıt mendille bastırıp '
-            'ikinci kat ekle.',
-        zones: [ZoneId.lips],
-        category: ProductCategory.lipstick,
-        estimatedSeconds: 90,
-      ),
-    ],
-  ),
-];
+      accentColor: 0xFFF2DAD6,
+      steps: [
+        LookStep(
+          id: 'base',
+          title: t('Fondöten', 'Foundation'),
+          instruction: t(
+            'İnce bir kat fondötenle cildi eşitle.',
+            'Even out your skin with a thin layer of foundation.',
+          ),
+          zones: [ZoneId.wholeFace],
+          category: ProductCategory.foundation,
+          estimatedSeconds: 90,
+        ),
+        LookStep(
+          id: 'conceal',
+          title: t('Kapatıcı', 'Concealer'),
+          instruction: t(
+            'Göz altına ve dudak çevresindeki kızarıklığa sür.',
+            'Apply it under your eyes and over any redness around your mouth.',
+          ),
+          zones: [ZoneId.underEyeLeft, ZoneId.underEyeRight, ZoneId.chin],
+          category: ProductCategory.concealer,
+          estimatedSeconds: 60,
+        ),
+        LookStep(
+          id: 'brows',
+          title: t('Kaşlar', 'Brows'),
+          instruction: t(
+            'Boşlukları kalemle kısa, ince çizgilerle doldur.',
+            'Fill in the gaps with short, fine pencil strokes.',
+          ),
+          zones: [ZoneId.browLeft, ZoneId.browRight],
+          category: ProductCategory.browPencil,
+          estimatedSeconds: 60,
+        ),
+        LookStep(
+          id: 'liner',
+          title: 'Eyeliner',
+          instruction: t(
+            'Kirpik dibine ince bir çizgi çek, dış köşeyi '
+                'hafifçe yukarı kaldır.',
+            'Draw a thin line along your lash line, lifting it slightly at the '
+                'outer corner.',
+          ),
+          zones: [ZoneId.lashLineLeft, ZoneId.lashLineRight],
+          category: ProductCategory.eyeliner,
+          estimatedSeconds: 90,
+        ),
+        LookStep(
+          id: 'lip-liner',
+          title: t('Dudak kalemi', 'Lip liner'),
+          instruction: t(
+            'Dudak çizgisini kalemle belirle; köşelerden ortaya '
+                'doğru çalış.',
+            'Define your lip line with the pencil, working from the corners in '
+                'toward the center.',
+          ),
+          zones: [ZoneId.lips, ZoneId.cupidsBow],
+          category: ProductCategory.lipLiner,
+          estimatedSeconds: 90,
+        ),
+        LookStep(
+          id: 'lipstick',
+          title: t('Kırmızı ruj', 'Red lipstick'),
+          instruction: t(
+            'Ruju ortadan köşelere sür, kâğıt mendille bastırıp '
+                'ikinci kat ekle.',
+            'Apply from the center out to the corners, blot with a tissue, '
+                'then add a second coat.',
+          ),
+          zones: [ZoneId.lips],
+          category: ProductCategory.lipstick,
+          estimatedSeconds: 90,
+        ),
+      ],
+    ),
+  ];
+}

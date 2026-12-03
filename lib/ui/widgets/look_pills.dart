@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/look_text.dart';
+import '../l10n/glow_strings.dart';
 import '../theme/glow_colors.dart';
 import 'glow_line_icon.dart';
+import 'whole_words_text.dart';
 
 /// "Hazır" with a tick, or how many products are missing: the badge in the
 /// corner of a look's picture.
@@ -14,6 +15,7 @@ class ReadinessPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final ready = missing == 0;
     final style = Theme.of(context).textTheme.labelMedium?.copyWith(
           fontSize: 11.5,
@@ -51,8 +53,8 @@ class ReadinessPill extends StatelessWidget {
               ),
             const SizedBox(width: 6),
             Flexible(
-              child: Text(
-                ready ? 'Hazır' : '$missing$nbspürün eksik',
+              child: WholeWordsText(
+                ready ? s.ready : s.productsMissing(missing),
                 style: style,
               ),
             ),
@@ -72,6 +74,7 @@ class ProgressPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final style = Theme.of(context).textTheme.labelMedium?.copyWith(
           fontSize: 11.5,
           height: 1.25,
@@ -80,7 +83,7 @@ class ProgressPill extends StatelessWidget {
         );
 
     return Semantics(
-      label: '$total adımdan $done tanesi bitti',
+      label: s.stepsProgressSpoken(done, total),
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -89,7 +92,7 @@ class ProgressPill extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(9, 5, 9, 5),
-          child: Text('$done/$total${nbsp}adım', style: style),
+          child: Text(s.stepsProgress(done, total), style: style),
         ),
       ),
     );

@@ -1,5 +1,7 @@
 import '../../models/look.dart';
+import '../l10n/glow_strings.dart';
 import 'labels.dart';
+import 'product_catalog.dart';
 
 /// A change to the user's product list: takes the list as it is and gives
 /// the new one. Screens hand these to whoever keeps the list, so a change
@@ -29,16 +31,23 @@ ProductListEdit restoreProduct(UserProduct product, int index) =>
         : ([...products]..insert(index.clamp(0, products.length), product));
 
 /// Whether every word of [query] is found in the product's name, shade,
-/// category or form. Case, and the Turkish letters typed without their
-/// marks, do not matter: "kapatici" finds "Kapatıcı".
-bool productMatches(UserProduct product, String query) => _matches(
-      [product.name, ?product.shade, product.category.label, product.form.label],
+/// category or form, all as [s] shows them on screen. Case, and
+/// the Turkish letters typed without their marks, do not matter:
+/// "kapatici" finds "Kapatıcı", "eyesh" finds "Eyeshadow".
+bool productMatches(GlowStrings s, UserProduct product, String query) =>
+    _matches(
+      [
+        product.displayName(s),
+        ?product.displayShade(s),
+        product.category.label(s),
+        product.form.label(s),
+      ],
       query,
     );
 
 /// [productMatches] for a category the user owns nothing in.
-bool categoryMatches(ProductCategory category, String query) =>
-    _matches([category.label], query);
+bool categoryMatches(GlowStrings s, ProductCategory category, String query) =>
+    _matches([category.label(s)], query);
 
 bool _matches(List<String> fields, String query) {
   final words = searchKey(query).split(' ').where((word) => word.isNotEmpty);

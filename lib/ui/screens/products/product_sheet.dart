@@ -6,11 +6,13 @@ import '../../../models/look.dart';
 import '../../data/labels.dart';
 import '../../data/product_catalog.dart';
 import '../../data/product_needs.dart';
+import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../widgets/dashed_circle.dart';
 import '../../widgets/glow_filter_chip.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/product_swatch.dart';
+import '../../widgets/whole_words_text.dart';
 
 /// How the product sheet was left, other than by closing it.
 sealed class ProductSheetResult {
@@ -105,19 +107,29 @@ class _ProductSheetState extends State<_ProductSheet> {
 
   bool get _editing => widget.product != null;
 
+  /// Whether the fields have their first values. They wait for the app's
+  /// strings, which initState cannot read: a colour's name, the shade it
+  /// starts with, is in the app's language.
+  var _started = false;
+
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final s = GlowStrings.of(context);
     final product = widget.product;
     if (product == null) {
-      _startWith(_category);
+      _startWith(s, _category);
     } else {
       _form = product.form;
       // A name that only repeats the category stays out of the box, as
       // when it was added.
-      if (product.name != product.category.label) _name.text = product.name;
-      _shade.text = product.shade ?? '';
-      _colour = _colourOf(product);
+      if (product.displayName(s) != product.category.label(s)) {
+        _name.text = product.name;
+      }
+      _shade.text = product.displayShade(s) ?? '';
+      _colour = _colourOf(s, product);
     }
   }
 
@@ -130,9 +142,9 @@ class _ProductSheetState extends State<_ProductSheet> {
 
   /// The form and colour a new product of [category] starts with: the
   /// form a look's step asks for, and the first colour offered.
-  void _startWith(ProductCategory category) {
+  void _startWith(GlowStrings s, ProductCategory category) {
     _form = _preferredForm(category) ?? category.forms.first;
-    final palette = category.palette;
+    final palette = category.palette(s);
     _colour = palette.isEmpty ? null : palette.first;
     _shade.text = _colour?.name ?? '';
   }
@@ -151,28 +163,21 @@ class _ProductSheetState extends State<_ProductSheet> {
     return null;
   }
 
-  /// The named colour [product] was given, or its own colour under its
-  /// shade's name.
-  static NamedColour? _colourOf(UserProduct product) {
+  /// The named colour [product] was given, named in [s]'s language even when
+  /// it was saved in another, or its own colour under its shade's name.
+  static NamedColour? _colourOf(GlowStrings s, UserProduct product) {
     final argb = product.swatchColor;
     final shade = product.shade;
-    final named = [
-      ...product.category.palette,
-      for (final (_, colours) in colourFamilies) ...colours,
-    ];
-    for (final colour in named) {
-      if (colour.argb == argb && (shade == null || colour.name == shade)) {
-        return colour;
-      }
-    }
+    final named = product.catalogColour;
+    if (named != null) return (name: s.products.colourName(named), argb: argb);
     if (argb == null && shade == null) return null;
-    return (name: shade ?? 'Kendi rengi', argb: argb);
+    return (name: shade ?? s.products.ownColour, argb: argb);
   }
 
   /// The colours to choose from: the category's, after the chosen one when
   /// it is not among them.
-  List<NamedColour> get _swatches {
-    final palette = _category.palette;
+  List<NamedColour> _swatches(GlowStrings s) {
+    final palette = _category.palette(s);
     final colour = _colour;
     return [
       if (colour != null && !palette.contains(colour)) colour,
@@ -188,9 +193,10 @@ class _ProductSheetState extends State<_ProductSheet> {
       owned: {for (final product in widget.products) product.category},
     );
     if (picked == null || picked == _category || !mounted) return;
+    final s = GlowStrings.of(context);
     setState(() {
       _category = picked;
-      _startWith(picked);
+      _startWith(s, picked);
     });
   }
 
@@ -205,13 +211,14 @@ class _ProductSheetState extends State<_ProductSheet> {
   }
 
   void _save() {
+    final s = GlowStrings.of(context);
     final name = _name.text.trim();
     final shade = _shade.text.trim();
     Navigator.of(context).pop(
       ProductSaved(
         UserProduct(
           id: widget.product?.id ?? 'p-${DateTime.now().microsecondsSinceEpoch}',
-          name: name.isEmpty ? _category.label : name,
+          name: name.isEmpty ? _category.label(s) : name,
           category: _category,
           form: _form,
           shade: shade.isEmpty ? null : shade,
@@ -223,18 +230,19 @@ class _ProductSheetState extends State<_ProductSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final product = widget.product;
     final impact = _editing
         ? null
-        : additionImpact(_category, widget.looks, widget.products);
+        : additionImpact(s, _category, widget.looks, widget.products);
     final colour = _colour;
     final forms = [
       ..._category.forms,
       if (product != null && !_category.forms.contains(product.form))
         product.form,
     ];
-    final hasColour = _category.palette.isNotEmpty || colour != null;
+    final hasColour = _category.palette(s).isNotEmpty || colour != null;
 
     // Rises with the keyboard; the form scrolls in what is left.
     return Padding(
@@ -251,7 +259,7 @@ class _ProductSheetState extends State<_ProductSheet> {
                   child: Semantics(
                     header: true,
                     child: Text(
-                      _editing ? 'Ürünü düzenle' : 'Ürün ekle',
+                      _editing ? s.products.editProduct : s.products.addProduct,
                       style: text.titleLarge,
                     ),
                   ),
@@ -259,7 +267,7 @@ class _ProductSheetState extends State<_ProductSheet> {
                 const SizedBox(width: 12),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  tooltip: 'Kapat',
+                  tooltip: s.products.close,
                   style: IconButton.styleFrom(
                     backgroundColor: GlowColors.background,
                     foregroundColor: GlowColors.ink,
@@ -286,27 +294,30 @@ class _ProductSheetState extends State<_ProductSheet> {
                     _ImpactBox(parts: impact),
                     const SizedBox(height: 16),
                   ],
-                  const _FieldLabel('Kategori'),
+                  _FieldLabel(s.products.category),
                   const SizedBox(height: 6),
                   _CategoryButton(
                     category: _category,
                     onTap: _editing ? null : _pickCategory,
                   ),
                   const SizedBox(height: 16),
-                  const _FieldLabel('Ürünün adı', note: 'isteğe bağlı'),
+                  _FieldLabel(
+                    s.products.productName,
+                    note: s.products.optional,
+                  ),
                   const SizedBox(height: 6),
                   // Left empty, the product is called by its category,
                   // which the box shows until something is typed.
-                  _TextBox(controller: _name, hint: _category.label),
+                  _TextBox(controller: _name, hint: _category.label(s)),
                   const SizedBox(height: 16),
-                  const _FieldLabel('Doku'),
+                  _FieldLabel(s.products.form),
                   const SizedBox(height: 2),
                   Wrap(
                     spacing: 8,
                     children: [
                       for (final form in forms)
                         GlowFilterChip(
-                          label: form.label,
+                          label: form.label(s),
                           selected: form == _form,
                           exclusive: true,
                           onTap: () => setState(() => _form = form),
@@ -315,13 +326,13 @@ class _ProductSheetState extends State<_ProductSheet> {
                   ),
                   if (hasColour) ...[
                     const SizedBox(height: 14),
-                    _FieldLabel('Renk', value: colour?.name),
+                    _FieldLabel(s.products.colour, value: colour?.name),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final swatch in _swatches)
+                        for (final swatch in _swatches(s))
                           _ColourChoice(
                             colour: swatch,
                             selected: swatch == colour,
@@ -331,11 +342,11 @@ class _ProductSheetState extends State<_ProductSheet> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const _FieldLabel('Renk adı'),
+                    _FieldLabel(s.products.shadeName),
                     const SizedBox(height: 6),
                     _TextBox(
                       controller: _shade,
-                      hint: 'Örn. W2 ya da soğuk pembe',
+                      hint: s.products.shadeHint,
                     ),
                   ],
                 ],
@@ -343,7 +354,7 @@ class _ProductSheetState extends State<_ProductSheet> {
             ),
           ),
           _SheetActions(
-            saveLabel: _editing ? 'Kaydet' : 'Ekle',
+            saveLabel: _editing ? s.products.save : s.products.add,
             onSave: _save,
             onRemove: _editing
                 ? () => Navigator.of(context).pop(const ProductRemoved())
@@ -405,7 +416,11 @@ class _FieldLabel extends StatelessWidget {
           // reader.
           Flexible(
             child: ExcludeSemantics(
-              child: Text(value, textAlign: TextAlign.end, style: quiet),
+              child: WholeWordsText(
+                value,
+                textAlign: TextAlign.end,
+                style: quiet,
+              ),
             ),
           ),
       ],
@@ -486,6 +501,7 @@ class _CategoryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final area = category.area;
 
@@ -506,9 +522,9 @@ class _CategoryButton extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: category.label),
+                    TextSpan(text: category.label(s)),
                     TextSpan(
-                      text: ' · ${area.label}',
+                      text: ' · ${area.label(s)}',
                       style: const TextStyle(
                         fontWeight: FontWeight.w400,
                         color: GlowColors.inkFaint,
@@ -535,7 +551,7 @@ class _CategoryButton extends StatelessWidget {
 
     return Semantics(
       button: onTap != null,
-      label: 'Kategori: ${category.label}, ${area.label}',
+      label: s.products.categorySpoken(category.label(s), area.label(s)),
       child: Material(
         color: GlowColors.surface,
         clipBehavior: Clip.antiAlias,
@@ -660,7 +676,7 @@ class _OtherColourButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Başka renk',
+      label: GlowStrings.of(context).products.moreColours,
       child: InkWell(
         onTap: onTap,
         customBorder: const CircleBorder(),
@@ -715,13 +731,17 @@ class _SheetActions extends StatelessWidget {
               minimumSize: const Size(0, 54),
               padding: const EdgeInsets.symmetric(horizontal: 18),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                GlowLineIcon(GlowIconShape.trash, size: 18, strokeWidth: 1.9),
-                SizedBox(width: 8),
-                Text('Çıkar'),
+                const GlowLineIcon(
+                  GlowIconShape.trash,
+                  size: 18,
+                  strokeWidth: 1.9,
+                ),
+                const SizedBox(width: 8),
+                Text(GlowStrings.of(context).products.remove),
               ],
             ),
           );
@@ -766,6 +786,7 @@ Future<ProductCategory?> _showCategoryPicker({
     isScrollControlled: true,
     useSafeArea: true,
     builder: (context) {
+      final s = GlowStrings.of(context);
       final text = Theme.of(context).textTheme;
       final bottomInset = MediaQuery.paddingOf(context).bottom;
 
@@ -777,7 +798,7 @@ Future<ProductCategory?> _showCategoryPicker({
           children: [
             Semantics(
               header: true,
-              child: Text('Kategori', style: text.titleLarge),
+              child: Text(s.products.category, style: text.titleLarge),
             ),
             const SizedBox(height: 12),
             Flexible(
@@ -789,7 +810,7 @@ Future<ProductCategory?> _showCategoryPicker({
                       if (index > 0) const SizedBox(height: 16),
                       Semantics(
                         header: true,
-                        child: Text(area.label, style: text.titleSmall),
+                        child: Text(area.label(s), style: text.titleSmall),
                       ),
                       const SizedBox(height: 6),
                       _OptionCard(
@@ -873,18 +894,19 @@ class _CategoryOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final note = needed
-        ? 'Görünümlerin istiyor'
+        ? s.products.neededByLooks
         : owned
-            ? 'Sende var'
+            ? s.products.owned
             : null;
 
     return Semantics(
       button: true,
       selected: selected,
       inMutuallyExclusiveGroup: true,
-      label: [category.label, ?note].join(', '),
+      label: [category.label(s), ?note].join(', '),
       child: InkWell(
         onTap: onTap,
         child: ExcludeSemantics(
@@ -900,7 +922,7 @@ class _CategoryOption extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          category.label,
+                          category.label(s),
                           style: text.titleMedium?.copyWith(
                             fontWeight:
                                 selected ? FontWeight.w600 : FontWeight.w400,
@@ -970,6 +992,7 @@ Future<NamedColour?> _showColourPicker({
     isScrollControlled: true,
     useSafeArea: true,
     builder: (context) {
+      final s = GlowStrings.of(context);
       final text = Theme.of(context).textTheme;
       final bottomInset = MediaQuery.paddingOf(context).bottom;
       final nameStyle = text.labelMedium?.copyWith(
@@ -986,7 +1009,7 @@ Future<NamedColour?> _showColourPicker({
           children: [
             Semantics(
               header: true,
-              child: Text('Renk seç', style: text.titleLarge),
+              child: Text(s.products.chooseColour, style: text.titleLarge),
             ),
             const SizedBox(height: 12),
             Flexible(
@@ -995,7 +1018,7 @@ Future<NamedColour?> _showColourPicker({
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final (index, (family, colours))
-                        in colourFamilies.indexed) ...[
+                        in colourFamilies(s).indexed) ...[
                       if (index > 0) const SizedBox(height: 16),
                       Semantics(
                         header: true,

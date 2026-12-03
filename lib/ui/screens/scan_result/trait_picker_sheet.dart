@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../widgets/glow_line_icon.dart';
 
@@ -42,6 +43,7 @@ class _TraitPickerSheet<T extends Enum> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
@@ -53,7 +55,7 @@ class _TraitPickerSheet<T extends Enum> extends StatelessWidget {
         children: [
           Text(title, style: text.titleLarge),
           const SizedBox(height: 4),
-          Text('Sana en yakın olanı seç.', style: text.bodyMedium),
+          Text(s.scan.pickerHint, style: text.bodyMedium),
           const SizedBox(height: 16),
           Flexible(
             child: SingleChildScrollView(

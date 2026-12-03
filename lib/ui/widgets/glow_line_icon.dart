@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Shapes of [GlowLineIcon], drawn as on the design canvas.
@@ -73,6 +75,21 @@ enum GlowIconShape {
 
   /// Triangle: go on after a pause.
   play,
+
+  /// Chevron pointing right: opens a page.
+  chevronRight,
+
+  /// Gear: settings.
+  settings,
+
+  /// Globe: language.
+  globe,
+
+  /// Circled "i": about the app.
+  info,
+
+  /// Phone: what the phone itself is set to.
+  phone,
 }
 
 /// Thin line icon on a 24-unit grid with rounded ends, like the icons on
@@ -390,7 +407,79 @@ Path _buildPath(GlowIconShape shape) {
         ..lineTo(18.5, 12)
         ..lineTo(8, 18.5)
         ..close();
+    case GlowIconShape.chevronRight:
+      return Path()
+        ..moveTo(9, 5.5)
+        ..lineTo(15.5, 12)
+        ..lineTo(9, 18.5);
+    case GlowIconShape.settings:
+      return _gear();
+    case GlowIconShape.globe:
+      return Path()
+        ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 9))
+        ..moveTo(3.2, 12)
+        ..lineTo(20.8, 12)
+        ..moveTo(12, 3)
+        ..cubicTo(14.4, 5.5, 15.7, 8.5, 15.7, 12)
+        ..cubicTo(15.7, 15.5, 14.4, 18.5, 12, 21)
+        ..cubicTo(9.6, 18.5, 8.3, 15.5, 8.3, 12)
+        ..cubicTo(8.3, 8.5, 9.6, 5.5, 12, 3)
+        ..close();
+    case GlowIconShape.info:
+      return Path()
+        ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 9))
+        ..moveTo(12, 11)
+        ..lineTo(12, 16.5)
+        ..moveTo(12, 7.6)
+        ..lineTo(12, 7.8);
+    case GlowIconShape.phone:
+      return Path()
+        ..addRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(6.8, 2.8, 10.4, 18.4),
+            const Radius.circular(2.6),
+          ),
+        )
+        ..moveTo(10.8, 17.7)
+        ..lineTo(13.2, 17.7);
   }
+}
+
+/// Eight flat-topped teeth on a ring, with a hole in the middle.
+Path _gear() {
+  const centre = Offset(12, 12);
+  const teeth = 8;
+  const outer = 10.0;
+  const inner = 7.5;
+  // Half the width of a tooth at its top and at its foot, as angles.
+  const top = 9 * math.pi / 180;
+  const foot = 13.5 * math.pi / 180;
+  const pitch = 2 * math.pi / teeth;
+
+  Offset at(double angle, double radius) =>
+      centre + Offset(math.cos(angle), math.sin(angle)) * radius;
+
+  final start = at(-math.pi / 2 - foot, inner);
+  final path = Path()..moveTo(start.dx, start.dy);
+  for (var i = 0; i < teeth; i++) {
+    final middle = -math.pi / 2 + i * pitch;
+    final rise = at(middle - top, outer);
+    final fall = at(middle + foot, inner);
+    path
+      ..lineTo(rise.dx, rise.dy)
+      ..arcToPoint(
+        at(middle + top, outer),
+        radius: const Radius.circular(outer),
+      )
+      ..lineTo(fall.dx, fall.dy)
+      ..arcToPoint(
+        at(middle + pitch - foot, inner),
+        radius: const Radius.circular(inner),
+      );
+  }
+  return path
+    ..close()
+    ..addOval(Rect.fromCircle(center: centre, radius: 3));
 }
 
 Path _faceOutline() => Path()

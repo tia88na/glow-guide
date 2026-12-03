@@ -1,11 +1,12 @@
 import '../../models/look.dart';
+import '../l10n/glow_strings.dart';
 import 'labels.dart';
 import 'look_plan.dart';
-import 'look_text.dart';
 
 // How the user's products meet the looks: what is missing, what a product is
-// used for, and what adding one would change. Look names are never given a
-// Turkish suffix here; they stand before a colon or next to "görünüm".
+// used for, and what adding one would change. The sentences are in
+// l10n/products_strings.dart; this file picks one and gives it the looks and
+// steps.
 
 /// A piece of a line, shown in bold when [strong].
 typedef TextPart = ({String text, bool strong});
@@ -55,18 +56,23 @@ ProductCategory firstCategoryToAdd(
 /// What a missing [category] costs the looks: "Clean Girl: 1 adım
 /// atlanıyor", "Clean Girl, Smokey Eye: 3 adım atlanıyor", or with more
 /// looks "3 görünümde 4 adım atlanıyor".
-String skippedStepsNote(ProductCategory category, List<Look> looks) {
+String skippedStepsNote(
+  GlowStrings s,
+  ProductCategory category,
+  List<Look> looks,
+) {
   final affected = _looksWith(category, looks);
   final steps = affected.fold(
     0,
     (count, look) => count + _stepsWith(category, look).length,
   );
-  final skipped = '$steps${nbsp}adım atlanıyor';
   return switch (affected.length) {
-    0 => 'Görünümlerin bunu kullanmıyor',
-    1 => '${affected.single.name}: $skipped',
-    2 => '${affected.first.name}, ${affected.last.name}: $skipped',
-    _ => '${affected.length}${nbsp}görünümde $skipped',
+    0 => s.products.unusedByLooks,
+    1 || 2 => s.products.stepsSkipped(
+        [for (final look in affected) look.name],
+        steps,
+      ),
+    _ => s.products.stepsSkippedInLooks(affected.length, steps),
   };
 }
 
@@ -75,6 +81,7 @@ String skippedStepsNote(ProductCategory category, List<Look> looks) {
 ///
 /// "Eklersen **Clean Girl** hazır olur: 5. adım artık atlanmaz."
 List<TextPart>? additionImpact(
+  GlowStrings s,
   ProductCategory category,
   List<Look> looks,
   List<UserProduct> products,
@@ -92,20 +99,12 @@ List<TextPart>? additionImpact(
     final look = affected.single;
     final steps = _stepNumbers(category, look);
     final left = stillMissing(look);
-    if (left.isEmpty) {
-      return [
-        (text: 'Eklersen ', strong: false),
-        (text: look.name, strong: true),
-        (text: ' hazır olur: $steps artık atlanmaz.', strong: false),
-      ];
-    }
-    return [
-      (text: 'Eklersen ', strong: false),
-      (text: look.name, strong: true),
-      (text: ' görünümünde $steps artık atlanmaz. Geriye ', strong: false),
-      ..._joined([for (final missing in left) missing.label]),
-      (text: ' kalıyor.', strong: false),
-    ];
+    if (left.isEmpty) return s.products.impactReady(look.name, steps);
+    return s.products.impactStillMissing(
+      look.name,
+      steps,
+      [for (final missing in left) missing.label(s)],
+    );
   }
 
   final steps = affected.fold(
@@ -116,18 +115,7 @@ List<TextPart>? additionImpact(
     for (final look in affected)
       if (stillMissing(look).isEmpty) look.name,
   ];
-  return [
-    (
-      text: 'Eklersen ${affected.length}${nbsp}görünümde '
-          '$steps${nbsp}adım artık atlanmaz.',
-      strong: false,
-    ),
-    if (ready.isNotEmpty) ...[
-      (text: ' ', strong: false),
-      ..._joined(ready),
-      (text: ' hazır olur.', strong: false),
-    ],
-  ];
+  return s.products.impactLooks(affected.length, steps, ready);
 }
 
 List<Look> _looksWith(ProductCategory category, List<Look> looks) => [
@@ -140,25 +128,9 @@ List<LookStep> _stepsWith(ProductCategory category, Look look) => [
         if (step.category == category) step,
     ];
 
-/// "5. adım", "3. ve 4. adımlar", "2., 3. ve 4. adımlar".
-String _stepNumbers(ProductCategory category, Look look) {
-  final numbers = [
-    for (final (index, step) in look.steps.indexed)
-      if (step.category == category) '${index + 1}.',
-  ];
-  if (numbers.length == 1) return '${numbers.single}${nbsp}adım';
-  final head = numbers.sublist(0, numbers.length - 1).join(', ');
-  return '$head ve ${numbers.last}${nbsp}adımlar';
-}
-
-/// Names in bold, "A, B ve C".
-List<TextPart> _joined(List<String> names) => [
-      for (final (index, name) in names.indexed) ...[
-        if (index > 0)
-          (
-            text: index == names.length - 1 ? ' ve ' : ', ',
-            strong: false,
-          ),
-        (text: name, strong: true),
-      ],
+/// The numbers of [look]'s steps that use [category], counted from 1: the
+/// strings say them as "5. adım", "3. ve 4. adımlar".
+List<int> _stepNumbers(ProductCategory category, Look look) => [
+      for (final (index, step) in look.steps.indexed)
+        if (step.category == category) index + 1,
     ];

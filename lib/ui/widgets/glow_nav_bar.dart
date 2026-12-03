@@ -2,20 +2,27 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/glow_strings.dart';
 import '../theme/glow_colors.dart';
 import 'glow_line_icon.dart';
 
 /// The app's main sections, in the order of the bottom bar.
 enum GlowTab {
-  home('Ana sayfa', GlowIconShape.home),
-  looks('Görünümler', GlowIconShape.sparkle),
-  products('Ürünlerim', GlowIconShape.lipstick),
-  eyeGuide('Göz rehberi', GlowIconShape.eye);
+  home(GlowIconShape.home),
+  looks(GlowIconShape.sparkle),
+  products(GlowIconShape.lipstick),
+  eyeGuide(GlowIconShape.eye);
 
-  const GlowTab(this.label, this.icon);
+  const GlowTab(this.icon);
 
-  final String label;
   final GlowIconShape icon;
+
+  String label(GlowStrings s) => switch (this) {
+        home => s.tabHome,
+        looks => s.tabLooks,
+        products => s.tabProducts,
+        eyeGuide => s.tabEyeGuide,
+      };
 }
 
 /// Dark bar floating over the bottom of the main screens, the open section
@@ -151,7 +158,11 @@ class _NavItem extends StatelessWidget {
                 const SizedBox(height: 3),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(tab.label, maxLines: 1, style: style),
+                  child: Text(
+                    tab.label(GlowStrings.of(context)),
+                    maxLines: 1,
+                    style: style,
+                  ),
                 ),
               ],
             ),

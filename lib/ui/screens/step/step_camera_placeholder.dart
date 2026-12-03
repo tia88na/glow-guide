@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../models/look.dart';
 import '../../data/look_text.dart';
+import '../../l10n/glow_strings.dart';
 import '../../widgets/face_zone_chart.dart';
 import '../../widgets/mannequin_face.dart';
 
@@ -19,6 +20,8 @@ class StepCameraPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
+
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -27,8 +30,11 @@ class StepCameraPlaceholder extends StatelessWidget {
           style: FaceZoneStyle.guide,
           viewport: viewport,
           backdropColor: const Color(0xFF3A2D2B),
-          semanticLabel: 'Kamera yerine örnek görüntü. '
-              'Sürülecek yer: ${stepZoneText(step)}',
+          // "Kamera yerine örnek görüntü. Sürülecek yer: Şakaklar"
+          semanticLabel: [
+            s.step.cameraNoteSpoken,
+            s.step.whereToApply(stepZoneText(s, step)),
+          ].join('. '),
         ),
         // The edges fall off into shadow, as in a dim room.
         const IgnorePointer(
@@ -67,7 +73,7 @@ class _Note extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Text(
-                'Kamera yerine örnek',
+                GlowStrings.of(context).step.cameraNote,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w600,

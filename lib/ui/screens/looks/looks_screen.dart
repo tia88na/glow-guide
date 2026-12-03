@@ -6,6 +6,7 @@ import '../../data/labels.dart';
 import '../../data/look_plan.dart';
 import '../../data/look_progress.dart';
 import '../../data/look_text.dart';
+import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/glow_theme.dart';
 import '../../theme/system_bars.dart';
@@ -57,13 +58,16 @@ class _LooksScreenState extends State<LooksScreen> {
 
   /// The chips above the list, "Tümü" first. There is a difficulty chip for
   /// each difficulty some look has.
-  List<_Filter> _filters(Map<String, List<ProductCategory>> missing) {
+  List<_Filter> _filters(
+    GlowStrings s,
+    Map<String, List<ProductCategory>> missing,
+  ) {
     final difficulties = {for (final look in widget.looks) look.difficulty};
     return [
-      _Filter(_all, 'Tümü', (_) => true),
+      _Filter(_all, s.looks.filterAll, (_) => true),
       _Filter(
         'ready',
-        'Hazır',
+        s.ready,
         (look) => missing[look.id]!.isEmpty,
         icon: GlowIconShape.check,
       ),
@@ -71,10 +75,10 @@ class _LooksScreenState extends State<LooksScreen> {
         if (difficulties.contains(difficulty))
           _Filter(
             'difficulty-${difficulty.name}',
-            difficulty.label,
+            difficulty.label(s),
             (look) => look.difficulty == difficulty,
           ),
-      _Filter('short', "$_shortMinutes${nbsp}dk'dan kısa", (look) {
+      _Filter('short', s.looks.filterShorterThan(_shortMinutes), (look) {
         final minutes = estimatedMinutes(look);
         return minutes != null && minutes < _shortMinutes;
       }),
@@ -83,12 +87,13 @@ class _LooksScreenState extends State<LooksScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final missing = {
       for (final look in widget.looks)
         look.id: missingCategories(look, widget.products),
     };
-    final filters = _filters(missing);
+    final filters = _filters(s, missing);
     final filter = filters.firstWhere(
       (filter) => filter.key == _selected,
       orElse: () => filters.first,
@@ -131,14 +136,14 @@ class _LooksScreenState extends State<LooksScreen> {
                             fit: BoxFit.scaleDown,
                             alignment: AlignmentDirectional.centerStart,
                             child: Text(
-                              'Görünümler',
+                              s.looks.title,
                               style: text.headlineMedium,
                             ),
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _countLine(widget.looks.length, ready.length),
+                          s.looks.countLine(widget.looks.length, ready.length),
                           style: text.bodyMedium?.copyWith(
                             fontSize: 13,
                             height: 1.4,
@@ -202,14 +207,6 @@ class _LooksScreenState extends State<LooksScreen> {
       ),
     );
   }
-
-  /// "4 görünüm · 1 tanesi ürünlerinle hazır".
-  static String _countLine(int looks, int ready) {
-    final count = '$looks${nbsp}görünüm';
-    if (ready == 0) return count;
-    if (ready == looks) return '$count · hepsi ürünlerinle hazır';
-    return '$count · $ready tanesi ürünlerinle hazır';
-  }
 }
 
 /// A chip above the list and the looks it keeps.
@@ -244,15 +241,16 @@ class _LookRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final progress = this.progress;
     final spoken = [
       look.name,
       look.description,
-      lookFactsSpoken(look),
-      readinessText(missing),
+      lookFactsSpoken(s, look),
+      readinessText(s, missing),
       if (progress != null)
-        '${look.stepCount} adımdan ${progress.doneSteps} tanesi bitti',
+        s.stepsProgressSpoken(progress.doneSteps, look.stepCount),
     ].map(_withoutFullStop).where((part) => part.isNotEmpty).join('. ');
 
     final content = Padding(
@@ -293,7 +291,7 @@ class _LookRow extends StatelessWidget {
                     // under the description.
                     const SizedBox(height: 8),
                     const Spacer(),
-                    Text(lookFacts(look), style: text.labelMedium),
+                    Text(lookFacts(s, look), style: text.labelMedium),
                     const SizedBox(height: 3),
                     _ReadinessLine(missing: missing),
                   ],
@@ -388,6 +386,7 @@ class _ReadinessLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final ready = missing.isEmpty;
     final style = Theme.of(context).textTheme.labelMedium?.copyWith(
           fontWeight: FontWeight.w600,
@@ -421,9 +420,10 @@ class _ReadinessLine extends StatelessWidget {
           ),
           TextSpan(
             text: ready
-                ? 'Ürünlerin hazır'
-                : 'Eksik: '
-                    '${missing.map((category) => category.label).join(', ')}',
+                ? s.productsReady
+                : s.looks.missingLine([
+                    for (final category in missing) category.label(s),
+                  ]),
           ),
         ],
       ),
@@ -440,6 +440,7 @@ class _NoMatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
 
     return Padding(
@@ -447,7 +448,7 @@ class _NoMatch extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            'Bu filtreye uyan görünüm yok.',
+            s.looks.noMatch,
             textAlign: TextAlign.center,
             style: text.bodyMedium,
           ),
@@ -459,7 +460,7 @@ class _NoMatch extends StatelessWidget {
               textStyle: text.titleMedium?.copyWith(fontSize: 14),
               minimumSize: const Size(48, 44),
             ),
-            child: const Text('Tümünü göster'),
+            child: Text(s.looks.showAll),
           ),
         ],
       ),

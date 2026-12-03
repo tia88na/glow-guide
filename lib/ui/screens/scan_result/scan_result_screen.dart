@@ -7,9 +7,11 @@ import '../../../models/look.dart';
 import '../../data/face_advice.dart';
 import '../../data/face_profile_edit.dart';
 import '../../data/labels.dart';
+import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/system_bars.dart';
 import '../../widgets/glow_line_icon.dart';
+import '../../widgets/text_measure.dart';
 import '../../widgets/mannequin_face.dart';
 import 'trait_picker_sheet.dart';
 
@@ -54,42 +56,43 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final profile = _profile;
-    final advice = adviceFor(profile);
+    final advice = adviceFor(s, profile);
     final onContinue = widget.onContinue;
 
     final tiles = [
       _traitTile<FaceShape>(
         icon: GlowIconShape.faceOval,
-        label: 'Yüz şekli',
+        label: s.scan.faceShape,
         value: profile.faceShape,
         values: FaceShape.values,
-        labelOf: (value) => value.label,
+        labelOf: (value) => value.label(s),
         apply: (current, value) => current.copyWith(faceShape: value),
       ),
       _traitTile<EyeShape>(
         icon: GlowIconShape.eye,
-        label: 'Göz tipi',
+        label: s.scan.eyeShape,
         value: profile.eyeShape,
         values: EyeShape.values,
-        labelOf: (value) => value.label,
+        labelOf: (value) => value.label(s),
         apply: (current, value) => current.copyWith(eyeShape: value),
       ),
       _traitTile<SkinType>(
         icon: GlowIconShape.droplet,
-        label: 'Cilt tipi',
+        label: s.scan.skinType,
         value: profile.skinType,
         values: SkinType.values,
-        labelOf: (value) => value.label,
+        labelOf: (value) => value.label(s),
         apply: (current, value) => current.copyWith(skinType: value),
       ),
       _traitTile<Undertone>(
         icon: GlowIconShape.sun,
-        label: 'Alt ton',
+        label: s.scan.undertone,
         value: profile.undertone,
         values: Undertone.values,
-        labelOf: (value) => value.label,
+        labelOf: (value) => value.label(s),
         apply: (current, value) => current.copyWith(undertone: value),
       ),
     ];
@@ -110,16 +113,13 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('Yüzünü tanıdım', style: text.headlineMedium),
+                          Text(s.scan.title, style: text.headlineMedium),
                           const SizedBox(height: 4),
-                          Text(
-                            'Yanlış bir şey varsa dokunup değiştir.',
-                            style: text.bodyLarge,
-                          ),
+                          Text(s.scan.correctHint, style: text.bodyLarge),
                           const SizedBox(height: 16),
                           _TileGrid(tiles: tiles),
                           const SizedBox(height: 16),
-                          Text('Senin için', style: text.titleSmall),
+                          Text(s.scan.forYou, style: text.titleSmall),
                           for (final (index, tip) in advice.indexed) ...[
                             const SizedBox(height: 10),
                             // The first tip is the main one and gets the tint.
@@ -143,7 +143,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
   }
 
   /// A tile showing one trait; tapping it opens the list to correct it.
-  Widget _traitTile<T extends Enum>({
+  _TraitTile _traitTile<T extends Enum>({
     required GlowIconShape icon,
     required String label,
     required T value,
@@ -233,7 +233,7 @@ class _ScanDoneChip extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text('Tarama tamamlandı', style: style),
+            Text(GlowStrings.of(context).scan.scanDone, style: style),
           ],
         ),
       ),
@@ -242,34 +242,54 @@ class _ScanDoneChip extends StatelessWidget {
 }
 
 /// Two columns; tiles in a row share the height of the taller one, so a
-/// value that wraps to two lines does not make the grid ragged.
+/// value that wraps to two lines does not make the grid ragged. When a word
+/// of some tile is too wide for half the width, as "Combination" is on most
+/// phones, each tile takes a row of its own instead of breaking the word.
 class _TileGrid extends StatelessWidget {
   const _TileGrid({required this.tiles});
 
-  final List<Widget> tiles;
+  final List<_TraitTile> tiles;
+
+  static const _gap = 10.0;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (var i = 0; i < tiles.length; i += 2) ...[
-          if (i > 0) const SizedBox(height: 10),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: tiles[i]),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: i + 1 < tiles.length
-                      ? tiles[i + 1]
-                      : const SizedBox.shrink(),
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final half = (constraints.maxWidth - _gap) / 2;
+        if (!tiles.every((tile) => tile.wordsFit(context, half))) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, tile) in tiles.indexed) ...[
+                if (index > 0) const SizedBox(height: _gap),
+                tile,
               ],
-            ),
-          ),
-        ],
-      ],
+            ],
+          );
+        }
+        return Column(
+          children: [
+            for (var i = 0; i < tiles.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: _gap),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: tiles[i]),
+                    const SizedBox(width: _gap),
+                    Expanded(
+                      child: i + 1 < tiles.length
+                          ? tiles[i + 1]
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -287,13 +307,27 @@ class _TraitTile extends StatelessWidget {
   final String value;
   final VoidCallback onTap;
 
+  static const _padding = 12.0;
+  static const _iconBox = 38.0;
+  static const _iconGap = 12.0;
+
+  /// Whether every word of the label and the value fits on a line of a
+  /// tile [width] wide.
+  bool wordsFit(BuildContext context, double width) {
+    final room = width - 2 * _padding - _iconBox - _iconGap;
+    final text = Theme.of(context).textTheme;
+    final base = DefaultTextStyle.of(context).style;
+    return widestWord(context, label, base.merge(text.labelMedium)) <= room &&
+        widestWord(context, value, base.merge(text.titleMedium)) <= room;
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
 
     return Semantics(
       button: true,
-      label: '$label: $value. Değiştir',
+      label: GlowStrings.of(context).scan.traitSpoken(label, value),
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
@@ -308,12 +342,12 @@ class _TraitTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 66),
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(_padding),
               child: Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: _iconBox,
+                    height: _iconBox,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: GlowColors.blushSoft,
@@ -321,7 +355,7 @@ class _TraitTile extends StatelessWidget {
                     ),
                     child: GlowLineIcon(icon, color: GlowColors.accentDeep),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: _iconGap),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -401,8 +435,6 @@ class _BottomBar extends StatelessWidget {
   final VoidCallback? onRescan;
   final VoidCallback? onContinue;
 
-  static const _rescanLabel = 'Tekrar tara';
-  static const _continueLabel = 'Devam et';
   static const _gap = 10.0;
   static const _iconSize = 18.0;
   static const _iconGap = 8.0;
@@ -410,13 +442,16 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = GlowStrings.of(context);
+    final rescanLabel = s.scan.rescan;
+    final continueLabel = s.scan.continueLabel;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     const padding = EdgeInsets.symmetric(horizontal: _padding);
     final rescan = OutlinedButton(
       onPressed: onRescan,
       style: OutlinedButton.styleFrom(padding: padding),
-      child: const _ButtonLabel(
-        _rescanLabel,
+      child: _ButtonLabel(
+        rescanLabel,
         GlowIconShape.refresh,
         iconFirst: true,
       ),
@@ -424,16 +459,16 @@ class _BottomBar extends StatelessWidget {
     final next = FilledButton(
       onPressed: onContinue,
       style: FilledButton.styleFrom(padding: padding),
-      child: const _ButtonLabel(_continueLabel, GlowIconShape.arrowForward),
+      child: _ButtonLabel(continueLabel, GlowIconShape.arrowForward),
     );
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 14, 20, math.max(16, bottomInset + 8)),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final rescanWidth = _widthFor(context, _rescanLabel);
+          final rescanWidth = _widthFor(context, rescanLabel);
           final fitsInRow =
-              rescanWidth + _gap + _widthFor(context, _continueLabel) <=
+              rescanWidth + _gap + _widthFor(context, continueLabel) <=
                   constraints.maxWidth;
           if (!fitsInRow) {
             // Large text or a narrow phone: one button per line, the main
