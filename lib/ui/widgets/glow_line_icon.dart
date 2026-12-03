@@ -52,6 +52,18 @@ enum GlowIconShape {
 
   /// Lipstick: the products tab.
   lipstick,
+
+  /// Magnifier: search.
+  search,
+
+  /// Cross: close or clear.
+  close,
+
+  /// Bin: remove.
+  trash,
+
+  /// Chevron pointing down: opens a choice.
+  chevronDown,
 }
 
 /// Thin line icon on a 24-unit grid with rounded ends, like the icons on
@@ -79,10 +91,16 @@ class GlowLineIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = this.color ?? IconTheme.of(context).color ?? Colors.black;
-    return SizedBox.square(
-      dimension: size,
-      child: CustomPaint(
-        painter: _LineIconPainter(shape, color, strokeWidth),
+    // Like [Icon], keeps its size in the middle of a bigger box that its
+    // parent forces on it, such as a text field's prefix.
+    return Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(
+          painter: _LineIconPainter(shape, color, strokeWidth),
+        ),
       ),
     );
   }
@@ -292,6 +310,48 @@ Path _buildPath(GlowIconShape shape) {
         ..cubicTo(10, 7.3, 10.3, 6.8, 10.8, 6.5)
         ..lineTo(14, 4.5)
         ..lineTo(14, 12.5);
+    case GlowIconShape.search:
+      return Path()
+        ..addOval(Rect.fromCircle(center: const Offset(11, 11), radius: 6.5))
+        ..moveTo(16, 16)
+        ..lineTo(20, 20);
+    case GlowIconShape.close:
+      return Path()
+        ..moveTo(6, 6)
+        ..lineTo(18, 18)
+        ..moveTo(18, 6)
+        ..lineTo(6, 18);
+    case GlowIconShape.trash:
+      return Path()
+        ..moveTo(4, 7)
+        ..lineTo(20, 7)
+        ..moveTo(9.5, 7)
+        ..lineTo(9.5, 5)
+        ..lineTo(14.5, 5)
+        ..lineTo(14.5, 7)
+        ..moveTo(6.5, 7)
+        ..lineTo(7.3, 18.2)
+        ..arcToPoint(
+          const Offset(8.8, 19.6),
+          radius: const Radius.circular(1.5),
+          clockwise: false,
+        )
+        ..lineTo(15.2, 19.6)
+        ..arcToPoint(
+          const Offset(16.7, 18.2),
+          radius: const Radius.circular(1.5),
+          clockwise: false,
+        )
+        ..lineTo(17.5, 7)
+        ..moveTo(10, 11)
+        ..lineTo(10, 16)
+        ..moveTo(14, 11)
+        ..lineTo(14, 16);
+    case GlowIconShape.chevronDown:
+      return Path()
+        ..moveTo(6, 9)
+        ..lineTo(12, 15)
+        ..lineTo(18, 9);
   }
 }
 

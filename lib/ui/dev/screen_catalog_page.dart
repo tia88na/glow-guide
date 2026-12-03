@@ -6,9 +6,12 @@ import '../data/look_plan.dart';
 import '../data/look_progress.dart';
 import '../data/look_repository.dart';
 import '../data/mock_data.dart';
+import '../data/product_list.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/looks/look_detail_screen.dart';
 import '../screens/looks/looks_screen.dart';
+import '../screens/products/product_sheet.dart';
+import '../screens/products/products_screen.dart';
 import '../screens/scan_result/scan_result_screen.dart';
 import '../theme/glow_colors.dart';
 import '../widgets/glow_nav_bar.dart';
@@ -43,7 +46,11 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
         'Liste, filtre, görünüm ayrıntısı',
         () => _openTabs(GlowTab.looks),
       ),
-      ('Ürünlerim', 'Kategoriye göre ürünler, ara, ekle, çıkar', null),
+      (
+        'Ürünlerim',
+        'Bölgelere göre ürünler, ara, ekle, çıkar',
+        () => _openTabs(GlowTab.products),
+      ),
       ('Adım ekranı', 'Adım adım uygulama, yüz alanı', null),
       ('Göz rehberi', 'Göz tipi, eyeliner stilleri, oranlar', null),
     ];
@@ -162,9 +169,11 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
   }
 }
 
-/// The home and looks screens as the tabs of one page, so the bottom bar and
-/// "Tümü" move between them, and a look opens its page. Tabs and actions
-/// that have no screen yet say so in a message.
+/// The home, looks and products screens as the tabs of one page, so the
+/// bottom bar and "Tümü" move between them, and a look opens its page. The
+/// products start as the mock ones; adding or removing one shows at once on
+/// every screen, the open look's page included. Tabs and actions that have
+/// no screen yet say so in a message.
 class _MainTabs extends StatefulWidget {
   const _MainTabs({
     required this.initialTab,
@@ -187,30 +196,61 @@ class _MainTabs extends StatefulWidget {
 class _MainTabsState extends State<_MainTabs> {
   late GlowTab _tab = widget.initialTab;
 
+  /// The user's products, shared by every screen of the page.
+  final _products = ValueNotifier<List<UserProduct>>(mockProducts);
+
+  @override
+  void dispose() {
+    _products.dispose();
+    super.dispose();
+  }
+
   void _select(GlowTab tab) {
     switch (tab) {
       case GlowTab.home:
       case GlowTab.looks:
-        setState(() => _tab = tab);
       case GlowTab.products:
+        setState(() => _tab = tab);
       case GlowTab.eyeGuide:
         widget.say('${tab.label} henüz yok.');
     }
+  }
+
+  void _edit(ProductListEdit edit) => _products.value = edit(_products.value);
+
+  /// The add sheet over the screen of [context], from the home screen's
+  /// shortcut or a look's empty product slot.
+  Future<void> _addProduct(
+    BuildContext context, {
+    ProductCategory? category,
+  }) async {
+    final product = await showAddProductSheet(
+      context: context,
+      looks: widget.looks,
+      products: _products.value,
+      category: category,
+    );
+    if (product == null) return;
+    _edit(addProduct(product));
+    widget.say('${product.name} eklendi');
   }
 
   void _openLook(Look look) {
     final progress = widget.progress;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (routeContext) => LookDetailScreen(
-          look: look,
-          products: mockProducts,
-          doneSteps: look.id == progress.look.id ? progress.doneSteps : 0,
-          onStart: (step) =>
-              widget.say('Adım ekranı henüz yok (${step + 1}. adım).'),
-          onRestart: () => widget.say('Adım ekranı henüz yok.'),
-          onAddProduct: (category) =>
-              widget.say('Ürün ekleme henüz yok (${category.label}).'),
+        builder: (routeContext) => ValueListenableBuilder(
+          valueListenable: _products,
+          builder: (context, products, _) => LookDetailScreen(
+            look: look,
+            products: products,
+            doneSteps: look.id == progress.look.id ? progress.doneSteps : 0,
+            onStart: (step) =>
+                widget.say('Adım ekranı henüz yok (${step + 1}. adım).'),
+            onRestart: () => widget.say('Adım ekranı henüz yok.'),
+            onAddProduct: (category) =>
+                _addProduct(routeContext, category: category),
+          ),
         ),
       ),
     );
@@ -218,27 +258,36 @@ class _MainTabsState extends State<_MainTabs> {
 
   @override
   Widget build(BuildContext context) {
-    return switch (_tab) {
-      GlowTab.looks => LooksScreen(
-          looks: widget.looks,
-          products: mockProducts,
-          progress: widget.progress,
-          onOpenLook: _openLook,
-          onTabSelected: _select,
-        ),
-      _ => HomeScreen(
-          profile: mockFaceProfile,
-          looks: widget.looks,
-          products: mockProducts,
-          progress: widget.progress,
-          onScan: () => widget.say('Kamera henüz bağlı değil.'),
-          onAddProduct: () => widget.say('Ürün ekleme henüz yok.'),
-          onContinue: () => widget.say('Adım ekranı henüz yok.'),
-          onOpenLook: _openLook,
-          onSeeAllLooks: () => _select(GlowTab.looks),
-          onTabSelected: _select,
-        ),
-    };
+    return ValueListenableBuilder(
+      valueListenable: _products,
+      builder: (context, products, _) => switch (_tab) {
+        GlowTab.looks => LooksScreen(
+            looks: widget.looks,
+            products: products,
+            progress: widget.progress,
+            onOpenLook: _openLook,
+            onTabSelected: _select,
+          ),
+        GlowTab.products => ProductsScreen(
+            products: products,
+            looks: widget.looks,
+            onEdit: _edit,
+            onTabSelected: _select,
+          ),
+        _ => HomeScreen(
+            profile: mockFaceProfile,
+            looks: widget.looks,
+            products: products,
+            progress: widget.progress,
+            onScan: () => widget.say('Kamera henüz bağlı değil.'),
+            onAddProduct: () => _addProduct(context),
+            onContinue: () => widget.say('Adım ekranı henüz yok.'),
+            onOpenLook: _openLook,
+            onSeeAllLooks: () => _select(GlowTab.looks),
+            onTabSelected: _select,
+          ),
+      },
+    );
   }
 }
 

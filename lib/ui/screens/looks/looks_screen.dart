@@ -9,6 +9,7 @@ import '../../data/look_text.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/glow_theme.dart';
 import '../../theme/system_bars.dart';
+import '../../widgets/glow_filter_chip.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/glow_nav_bar.dart';
 import '../../widgets/look_pills.dart';
@@ -157,7 +158,7 @@ class _LooksScreenState extends State<LooksScreen> {
                       children: [
                         for (final (index, chip) in filters.indexed) ...[
                           if (index > 0) const SizedBox(width: 8),
-                          _FilterChip(
+                          GlowFilterChip(
                             label: chip.label,
                             icon: chip.icon,
                             selected: chip == filter,
@@ -219,87 +220,6 @@ class _Filter {
   final String label;
   final bool Function(Look look) keeps;
   final GlowIconShape? icon;
-}
-
-/// A filter: dark when chosen, white with a hairline otherwise.
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.icon,
-  });
-
-  final String label;
-  final GlowIconShape? icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = this.icon;
-    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
-          fontSize: 13.5,
-          height: 1.3,
-          fontWeight: FontWeight.w600,
-          color: selected ? Colors.white : GlowColors.ink,
-        );
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        // The tap area is taller than the pill. The chip turns dark when
-        // chosen; a ripple spilling past the pill would only look off.
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: Colors.transparent,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Center(
-            widthFactor: 1,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: selected ? GlowColors.night : GlowColors.surface,
-                shape: StadiumBorder(
-                  side: BorderSide(
-                    color:
-                        selected ? GlowColors.night : GlowColors.outlineStrong,
-                  ),
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  icon == null ? 15 : 12,
-                  8,
-                  15,
-                  8,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      GlowLineIcon(
-                        icon,
-                        size: 14,
-                        strokeWidth: 3,
-                        color: selected
-                            ? GlowColors.scanGreenBright
-                            : GlowColors.success,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Text(label, style: style),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// A look: its picture, name and description, how long it takes, and what

@@ -10,9 +10,11 @@ import '../../data/look_text.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/glow_theme.dart';
 import '../../theme/system_bars.dart';
+import '../../widgets/dashed_circle.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/look_pills.dart';
 import '../../widgets/look_portrait.dart';
+import '../../widgets/product_swatch.dart';
 
 /// One look: the face wearing it, the user's products it takes, and its
 /// steps, with where the user left off. Design B ("Vitrin") on the canvas.
@@ -365,9 +367,6 @@ TextStyle? _productNoteStyle(BuildContext context) =>
           height: 1.3,
         );
 
-/// Swatch for a product with no colour of its own.
-const _noSwatch = Color(0xFFE6E0DC);
-
 class _OwnedProduct extends StatelessWidget {
   const _OwnedProduct({required this.product});
 
@@ -375,7 +374,6 @@ class _OwnedProduct extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final swatch = product.swatchColor;
     final shade = product.shade;
 
     return Semantics(
@@ -385,15 +383,7 @@ class _OwnedProduct extends StatelessWidget {
         width: _productWidth,
         child: Column(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: swatch == null ? _noSwatch : Color(swatch),
-                border: Border.all(color: const Color(0x14261D1A)),
-              ),
-            ),
+            ProductSwatch(argb: product.swatchColor, size: 44),
             const SizedBox(height: 6),
             Text(
               product.name,
@@ -433,7 +423,7 @@ class _MissingProduct extends StatelessWidget {
           const SizedBox.square(
             dimension: 44,
             child: CustomPaint(
-              painter: _DashedCirclePainter(
+              painter: DashedCirclePainter(
                 color: GlowColors.primary,
                 fill: GlowColors.surface,
               ),
@@ -694,7 +684,7 @@ class _StepBadge extends StatelessWidget {
           child: Center(child: numberText(GlowColors.ink)),
         ),
       _StepState.noProduct => CustomPaint(
-          painter: const _DashedCirclePainter(
+          painter: const DashedCirclePainter(
             color: GlowColors.inkMuted,
             dashes: 12,
           ),
@@ -845,40 +835,4 @@ class _LabelWithArrow extends StatelessWidget {
       ],
     );
   }
-}
-
-/// A circle drawn as a dashed line, over an optional fill.
-class _DashedCirclePainter extends CustomPainter {
-  const _DashedCirclePainter({
-    required this.color,
-    this.fill,
-    this.dashes = 16,
-  });
-
-  final Color color;
-  final Color? fill;
-  final int dashes;
-
-  static const _strokeWidth = 1.5;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(_strokeWidth / 2);
-    final fill = this.fill;
-    if (fill != null) canvas.drawOval(rect, Paint()..color = fill);
-    final line = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _strokeWidth;
-    final sweep = 2 * math.pi / dashes;
-    for (var i = 0; i < dashes; i++) {
-      canvas.drawArc(rect, i * sweep, sweep * 0.55, false, line);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedCirclePainter oldDelegate) =>
-      oldDelegate.color != color ||
-      oldDelegate.fill != fill ||
-      oldDelegate.dashes != dashes;
 }
