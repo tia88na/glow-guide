@@ -7,6 +7,7 @@ import '../data/look_progress.dart';
 import '../data/look_repository.dart';
 import '../data/mock_data.dart';
 import '../data/product_list.dart';
+import '../screens/eye_guide/eye_guide_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/looks/look_detail_screen.dart';
 import '../screens/looks/looks_screen.dart';
@@ -57,7 +58,11 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
         'Adım adım uygulama, yüz alanı',
         _openStepScreen,
       ),
-      ('Göz rehberi', 'Göz tipi, eyeliner stilleri, oranlar', null),
+      (
+        'Göz rehberi',
+        'Göz tipi, eyeliner stilleri, oranlar',
+        () => _openTabs(GlowTab.eyeGuide),
+      ),
     ];
 
     return Scaffold(
@@ -201,12 +206,13 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
   }
 }
 
-/// The home, looks and products screens as the tabs of one page, so the
-/// bottom bar and "Tümü" move between them, a look opens its page, and its
-/// steps open the step screen. The products start as the mock ones; adding
-/// or removing one shows at once on every screen, the open look's page
-/// included. So do the steps finished on the step screen. Tabs and actions
-/// that have no screen yet say so in a message.
+/// The home, looks, products and eye guide screens as the tabs of one page,
+/// so the bottom bar and "Tümü" move between them, a look opens its page,
+/// and its steps open the step screen, as do a style's steps in the eye
+/// guide. The products start as the mock ones; adding or removing one shows
+/// at once on every screen, the open look's page included. So do the steps
+/// finished on the step screen. Actions that have no screen yet say so in a
+/// message.
 class _MainTabs extends StatefulWidget {
   const _MainTabs({
     required this.initialTab,
@@ -245,16 +251,7 @@ class _MainTabsState extends State<_MainTabs> {
     super.dispose();
   }
 
-  void _select(GlowTab tab) {
-    switch (tab) {
-      case GlowTab.home:
-      case GlowTab.looks:
-      case GlowTab.products:
-        setState(() => _tab = tab);
-      case GlowTab.eyeGuide:
-        widget.say('${tab.label} henüz yok.');
-    }
-  }
+  void _select(GlowTab tab) => setState(() => _tab = tab);
 
   void _edit(ProductListEdit edit) => _products.value = edit(_products.value);
 
@@ -330,6 +327,21 @@ class _MainTabsState extends State<_MainTabs> {
     );
   }
 
+  /// The eye guide's "Adım adım çiz": the style's steps on the step screen.
+  /// Practice, not the look in progress: finishing a step there does not
+  /// move the home screen's "Kaldığın yer".
+  void _practice(BuildContext context, Look look) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StepScreen(
+          look: look,
+          products: _products.value,
+          onFinished: () => widget.say('${look.name} bitti.'),
+        ),
+      ),
+    );
+  }
+
   /// Home's "Devam et": the next step of the look in progress, or the
   /// look's page once every step the user can do is done.
   void _continue(BuildContext context) {
@@ -367,6 +379,11 @@ class _MainTabsState extends State<_MainTabs> {
               products: products,
               looks: widget.looks,
               onEdit: _edit,
+              onTabSelected: _select,
+            ),
+          GlowTab.eyeGuide => EyeGuideScreen(
+              profile: mockFaceProfile,
+              onPractice: (look) => _practice(context, look),
               onTabSelected: _select,
             ),
           _ => HomeScreen(
