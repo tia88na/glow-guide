@@ -1,0 +1,89 @@
+{
+  "id": "clean_girl",
+  "name": "Clean Girl",
+  "description": "Natural, skin-first look. Cream textures, minimal powder.",
+  "difficulty": "easy",
+  "accentColor": "#EFE2DA",
+  "steps": [
+    {
+      "id": "base",
+      "title": "Moisturizer and thin foundation",
+      "instruction": "Apply a thin layer and blend outwards from the centre. Keep it light; the glow comes from thin coverage.",
+      "zones": ["wholeFace"],
+      "category": "foundation",
+      "zoneLabel": "Whole face",
+      "estimatedSeconds": 90
+    },
+    {
+      "id": "concealer",
+      "title": "Concealer triangle",
+      "instruction": "Draw a triangle under each eye and blend from the inner corner towards the nose. The tip ends on the cheekbone.",
+      "zones": ["underEyeLeft", "underEyeRight"],
+      "category": "concealer",
+      "preferredForm": "liquid",
+      "zoneLabel": "Under-eye triangle",
+      "estimatedSeconds": 60
+    },
+    {
+      "id": "contour",
+      "title": "Bronzer",
+      "instruction": "Place along the temples, jawline and sides of the nose. Blend upwards, leave no hard edges.",
+      "zones": ["templeLeft", "templeRight", "jawLeft", "jawRight", "noseSideLeft", "noseSideRight"],
+      "category": "bronzer",
+      "preferredForm": "powder",
+      "zoneLabel": "Temples, jaw, nose",
+      "tip": "On a long face keep the bronzer off the chin tip, or the face reads longer.",
+      "estimatedSeconds": 75
+    },
+    {
+      "id": "blush",
+      "title": "Cream blush",
+      "instruction": "Start at the white dot, blend outwards and slightly up along the cheekbone. Do not cross into the concealer triangle.",
+      "zones": ["cheekLeft", "cheekRight"],
+      "category": "blush",
+      "preferredForm": "cream",
+      "zoneLabel": "Cheekbone",
+      "estimatedSeconds": 40
+    },
+    {
+      "id": "highlight",
+      "title": "Highlighter",
+      "instruction": "Nose bridge, top of the cheekbones, cupid's bow and chin. Press in with a fingertip.",
+      "zones": ["noseBridge", "cheekboneLeft", "cheekboneRight", "cupidsBow", "chin"],
+      "category": "highlighter",
+      "preferredForm": "cream",
+      "zoneLabel": "Nose bridge, cheekbones",
+      "optional": true,
+      "estimatedSeconds": 45
+    },
+    {
+      "id": "brows",
+      "title": "Brows",
+      "instruction": "Short strokes in the direction of the hair. Do not drag the tail downwards.",
+      "zones": ["browLeft", "browRight"],
+      "category": "browPencil",
+      "zoneLabel": "Brow body",
+      "estimatedSeconds": 60
+    },
+    {
+      "id": "liner",
+      "title": "Kitten eyeliner",
+      "instruction": "Start at the lash root, extend the wing towards the end of the brow at about 23 degrees. Join three short strokes instead of one long one.",
+      "zones": ["lashLineLeft", "lashLineRight"],
+      "category": "eyeliner",
+      "preferredForm": "pencil",
+      "zoneLabel": "Lash line and wing",
+      "tip": "Look slightly down instead of closing the eye, so the lid does not stretch.",
+      "estimatedSeconds": 120
+    },
+    {
+      "id": "lips",
+      "title": "Lip balm",
+      "instruction": "Press from the centre outwards, leave the corners lighter.",
+      "zones": ["lips"],
+      "category": "lipBalm",
+      "zoneLabel": "Lips",
+      "estimatedSeconds": 20
+    }
+  ]
+}
