@@ -64,6 +64,15 @@ enum GlowIconShape {
 
   /// Chevron pointing down: opens a choice.
   chevronDown,
+
+  /// Camera: apply on your own face.
+  camera,
+
+  /// Two bars: pause.
+  pause,
+
+  /// Triangle: go on after a pause.
+  play,
 }
 
 /// Thin line icon on a 24-unit grid with rounded ends, like the icons on
@@ -352,6 +361,35 @@ Path _buildPath(GlowIconShape shape) {
         ..moveTo(6, 9)
         ..lineTo(12, 15)
         ..lineTo(18, 9);
+    case GlowIconShape.camera:
+      const corner = Radius.circular(1.5);
+      return Path()
+        ..moveTo(4, 8.5)
+        ..arcToPoint(const Offset(5.5, 7), radius: corner)
+        ..lineTo(7.7, 7)
+        ..lineTo(9.2, 5)
+        ..lineTo(14.8, 5)
+        ..lineTo(16.3, 7)
+        ..lineTo(18.5, 7)
+        ..arcToPoint(const Offset(20, 8.5), radius: corner)
+        ..lineTo(20, 17.5)
+        ..arcToPoint(const Offset(18.5, 19), radius: corner)
+        ..lineTo(5.5, 19)
+        ..arcToPoint(const Offset(4, 17.5), radius: corner)
+        ..close()
+        ..addOval(Rect.fromCircle(center: const Offset(12, 13), radius: 3.5));
+    case GlowIconShape.pause:
+      return Path()
+        ..moveTo(9, 6.5)
+        ..lineTo(9, 17.5)
+        ..moveTo(15, 6.5)
+        ..lineTo(15, 17.5);
+    case GlowIconShape.play:
+      return Path()
+        ..moveTo(8, 5.5)
+        ..lineTo(18.5, 12)
+        ..lineTo(8, 18.5)
+        ..close();
   }
 }
 

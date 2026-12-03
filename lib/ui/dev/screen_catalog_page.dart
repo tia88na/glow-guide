@@ -13,6 +13,7 @@ import '../screens/looks/looks_screen.dart';
 import '../screens/products/product_sheet.dart';
 import '../screens/products/products_screen.dart';
 import '../screens/scan_result/scan_result_screen.dart';
+import '../screens/step/step_screen.dart';
 import '../theme/glow_colors.dart';
 import '../widgets/glow_nav_bar.dart';
 
@@ -51,7 +52,11 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
         'Bölgelere göre ürünler, ara, ekle, çıkar',
         () => _openTabs(GlowTab.products),
       ),
-      ('Adım ekranı', 'Adım adım uygulama, yüz alanı', null),
+      (
+        'Adım ekranı',
+        'Adım adım uygulama, yüz alanı',
+        _openStepScreen,
+      ),
       ('Göz rehberi', 'Göz tipi, eyeliner stilleri, oranlar', null),
     ];
 
@@ -109,22 +114,49 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
     );
   }
 
+  /// The bundled looks and the mock ones, or null when the bundled ones
+  /// cannot be read.
+  Future<List<Look>?> _allLooks() async {
+    try {
+      return [...await _looks, ...mockExtraLooks];
+    } on Object {
+      _say('Görünümler okunamadı.');
+      return null;
+    }
+  }
+
+  /// Clean Girl, which the menu's screens show as started.
+  static Look _cleanGirl(List<Look> looks) => looks.firstWhere(
+        (look) => look.id == 'clean_girl',
+        orElse: () => looks.first,
+      );
+
+  /// The step screen on Clean Girl's third step, the first two done, with
+  /// the mock products.
+  Future<void> _openStepScreen() async {
+    final looks = await _allLooks();
+    if (looks == null || !mounted) return;
+    final look = _cleanGirl(looks);
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => StepScreen(
+          look: look,
+          products: mockProducts,
+          startStep: 2,
+          doneSteps: 2,
+          onFinished: () => _say('${look.name} bitti.'),
+        ),
+      ),
+    );
+  }
+
   /// The main screens on [tab], with the bundled looks and the mock ones,
   /// Clean Girl left at its third step.
   Future<void> _openTabs(GlowTab tab) async {
-    final List<Look> bundled;
-    try {
-      bundled = await _looks;
-    } on Object {
-      _say('Görünümler okunamadı.');
-      return;
-    }
-    if (!mounted) return;
-    final looks = [...bundled, ...mockExtraLooks];
-    final started = looks.firstWhere(
-      (look) => look.id == 'clean_girl',
-      orElse: () => looks.first,
-    );
+    final looks = await _allLooks();
+    if (looks == null || !mounted) return;
+    final started = _cleanGirl(looks);
 
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -170,10 +202,11 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
 }
 
 /// The home, looks and products screens as the tabs of one page, so the
-/// bottom bar and "Tümü" move between them, and a look opens its page. The
-/// products start as the mock ones; adding or removing one shows at once on
-/// every screen, the open look's page included. Tabs and actions that have
-/// no screen yet say so in a message.
+/// bottom bar and "Tümü" move between them, a look opens its page, and its
+/// steps open the step screen. The products start as the mock ones; adding
+/// or removing one shows at once on every screen, the open look's page
+/// included. So do the steps finished on the step screen. Tabs and actions
+/// that have no screen yet say so in a message.
 class _MainTabs extends StatefulWidget {
   const _MainTabs({
     required this.initialTab,
@@ -199,9 +232,16 @@ class _MainTabsState extends State<_MainTabs> {
   /// The user's products, shared by every screen of the page.
   final _products = ValueNotifier<List<UserProduct>>(mockProducts);
 
+  /// The look in progress and how far the user got; moves on as steps are
+  /// finished on the step screen.
+  late final _progress = ValueNotifier<LookProgress>(widget.progress);
+
+  late final _changes = Listenable.merge([_products, _progress]);
+
   @override
   void dispose() {
     _products.dispose();
+    _progress.dispose();
     super.dispose();
   }
 
@@ -235,19 +275,29 @@ class _MainTabsState extends State<_MainTabs> {
     widget.say('${product.name} eklendi');
   }
 
+  /// Steps finished on [look], as the page counts them; 0 unless it is the
+  /// look in progress.
+  int _doneOn(Look look) {
+    final progress = _progress.value;
+    return look.id == progress.look.id ? progress.doneSteps : 0;
+  }
+
   void _openLook(Look look) {
-    final progress = widget.progress;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (routeContext) => ValueListenableBuilder(
-          valueListenable: _products,
-          builder: (context, products, _) => LookDetailScreen(
+        builder: (routeContext) => ListenableBuilder(
+          listenable: _changes,
+          builder: (context, _) => LookDetailScreen(
             look: look,
-            products: products,
-            doneSteps: look.id == progress.look.id ? progress.doneSteps : 0,
-            onStart: (step) =>
-                widget.say('Adım ekranı henüz yok (${step + 1}. adım).'),
-            onRestart: () => widget.say('Adım ekranı henüz yok.'),
+            products: _products.value,
+            doneSteps: _doneOn(look),
+            onStart: (step) => _openSteps(
+              routeContext,
+              look,
+              from: step,
+              done: _doneOn(look),
+            ),
+            onRestart: () => _openSteps(routeContext, look, from: 0, done: 0),
             onAddProduct: (category) =>
                 _addProduct(routeContext, category: category),
           ),
@@ -256,36 +306,82 @@ class _MainTabsState extends State<_MainTabs> {
     );
   }
 
+  /// The step screen over the screen of [context], on [look] from step
+  /// [from], [done] steps finished. Each step finished there becomes the
+  /// page's progress.
+  void _openSteps(
+    BuildContext context,
+    Look look, {
+    required int from,
+    required int done,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StepScreen(
+          look: look,
+          products: _products.value,
+          startStep: from,
+          doneSteps: done,
+          onProgress: (doneSteps) => _progress.value =
+              LookProgress(look: look, doneSteps: doneSteps),
+          onFinished: () => widget.say('${look.name} bitti.'),
+        ),
+      ),
+    );
+  }
+
+  /// Home's "Devam et": the next step of the look in progress, or the
+  /// look's page once every step the user can do is done.
+  void _continue(BuildContext context) {
+    final progress = _progress.value;
+    final next =
+        nextStepIndex(progress.look, _products.value, progress.doneSteps);
+    if (next == null) {
+      _openLook(progress.look);
+    } else {
+      _openSteps(
+        context,
+        progress.look,
+        from: next,
+        done: progress.doneSteps,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder(
-      valueListenable: _products,
-      builder: (context, products, _) => switch (_tab) {
-        GlowTab.looks => LooksScreen(
-            looks: widget.looks,
-            products: products,
-            progress: widget.progress,
-            onOpenLook: _openLook,
-            onTabSelected: _select,
-          ),
-        GlowTab.products => ProductsScreen(
-            products: products,
-            looks: widget.looks,
-            onEdit: _edit,
-            onTabSelected: _select,
-          ),
-        _ => HomeScreen(
-            profile: mockFaceProfile,
-            looks: widget.looks,
-            products: products,
-            progress: widget.progress,
-            onScan: () => widget.say('Kamera henüz bağlı değil.'),
-            onAddProduct: () => _addProduct(context),
-            onContinue: () => widget.say('Adım ekranı henüz yok.'),
-            onOpenLook: _openLook,
-            onSeeAllLooks: () => _select(GlowTab.looks),
-            onTabSelected: _select,
-          ),
+    return ListenableBuilder(
+      listenable: _changes,
+      builder: (context, _) {
+        final products = _products.value;
+        final progress = _progress.value;
+        return switch (_tab) {
+          GlowTab.looks => LooksScreen(
+              looks: widget.looks,
+              products: products,
+              progress: progress,
+              onOpenLook: _openLook,
+              onTabSelected: _select,
+            ),
+          GlowTab.products => ProductsScreen(
+              products: products,
+              looks: widget.looks,
+              onEdit: _edit,
+              onTabSelected: _select,
+            ),
+          _ => HomeScreen(
+              profile: mockFaceProfile,
+              looks: widget.looks,
+              products: products,
+              progress: progress,
+              onScan: () => widget.say('Kamera henüz bağlı değil.'),
+              onAddProduct: () => _addProduct(context),
+              onContinue: () => _continue(context),
+              onOpenLook: _openLook,
+              onSeeAllLooks: () => _select(GlowTab.looks),
+              onTabSelected: _select,
+            ),
+        };
       },
     );
   }

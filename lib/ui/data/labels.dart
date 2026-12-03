@@ -95,6 +95,84 @@ extension ProductCategoryLabel on ProductCategory {
       };
 }
 
+extension ZoneIdLabel on ZoneId {
+  /// The zone as it reads inside a sentence: "sol şakak", "burun sırtı".
+  String get phrase => switch (this) {
+        ZoneId.wholeFace => 'tüm yüz',
+        ZoneId.underEyeLeft => 'sol göz altı',
+        ZoneId.underEyeRight => 'sağ göz altı',
+        ZoneId.templeLeft => 'sol şakak',
+        ZoneId.templeRight => 'sağ şakak',
+        ZoneId.jawLeft => 'çene hattının solu',
+        ZoneId.jawRight => 'çene hattının sağı',
+        ZoneId.noseSideLeft => 'burnun sol yanı',
+        ZoneId.noseSideRight => 'burnun sağ yanı',
+        ZoneId.noseBridge => 'burun sırtı',
+        ZoneId.cheekLeft => 'sol yanak',
+        ZoneId.cheekRight => 'sağ yanak',
+        ZoneId.cheekboneLeft => 'sol elmacık kemiği',
+        ZoneId.cheekboneRight => 'sağ elmacık kemiği',
+        ZoneId.cupidsBow => 'dudak kavsi',
+        ZoneId.chin => 'çene ucu',
+        ZoneId.eyelidLeft => 'sol göz kapağı',
+        ZoneId.eyelidRight => 'sağ göz kapağı',
+        ZoneId.lashLineLeft => 'sol kirpik dibi',
+        ZoneId.lashLineRight => 'sağ kirpik dibi',
+        ZoneId.browLeft => 'sol kaş',
+        ZoneId.browRight => 'sağ kaş',
+        ZoneId.lips => 'dudaklar',
+      };
+
+  /// The same zone on the other side of the face; null for one in the
+  /// middle.
+  ZoneId? get otherSide => switch (this) {
+        ZoneId.underEyeLeft => ZoneId.underEyeRight,
+        ZoneId.underEyeRight => ZoneId.underEyeLeft,
+        ZoneId.templeLeft => ZoneId.templeRight,
+        ZoneId.templeRight => ZoneId.templeLeft,
+        ZoneId.jawLeft => ZoneId.jawRight,
+        ZoneId.jawRight => ZoneId.jawLeft,
+        ZoneId.noseSideLeft => ZoneId.noseSideRight,
+        ZoneId.noseSideRight => ZoneId.noseSideLeft,
+        ZoneId.cheekLeft => ZoneId.cheekRight,
+        ZoneId.cheekRight => ZoneId.cheekLeft,
+        ZoneId.cheekboneLeft => ZoneId.cheekboneRight,
+        ZoneId.cheekboneRight => ZoneId.cheekboneLeft,
+        ZoneId.eyelidLeft => ZoneId.eyelidRight,
+        ZoneId.eyelidRight => ZoneId.eyelidLeft,
+        ZoneId.lashLineLeft => ZoneId.lashLineRight,
+        ZoneId.lashLineRight => ZoneId.lashLineLeft,
+        ZoneId.browLeft => ZoneId.browRight,
+        ZoneId.browRight => ZoneId.browLeft,
+        ZoneId.wholeFace ||
+        ZoneId.noseBridge ||
+        ZoneId.cupidsBow ||
+        ZoneId.chin ||
+        ZoneId.lips =>
+          null,
+      };
+
+  /// The zone and its [otherSide] together: "şakaklar". Null for a zone in
+  /// the middle.
+  String? get pairPhrase => switch (this) {
+        ZoneId.underEyeLeft || ZoneId.underEyeRight => 'göz altları',
+        ZoneId.templeLeft || ZoneId.templeRight => 'şakaklar',
+        ZoneId.jawLeft || ZoneId.jawRight => 'çene hattı',
+        ZoneId.noseSideLeft || ZoneId.noseSideRight => 'burun yanları',
+        ZoneId.cheekLeft || ZoneId.cheekRight => 'yanaklar',
+        ZoneId.cheekboneLeft || ZoneId.cheekboneRight => 'elmacık kemikleri',
+        ZoneId.eyelidLeft || ZoneId.eyelidRight => 'göz kapakları',
+        ZoneId.lashLineLeft || ZoneId.lashLineRight => 'kirpik dipleri',
+        ZoneId.browLeft || ZoneId.browRight => 'kaşlar',
+        ZoneId.wholeFace ||
+        ZoneId.noseBridge ||
+        ZoneId.cupidsBow ||
+        ZoneId.chin ||
+        ZoneId.lips =>
+          null,
+      };
+}
+
 extension ProductFormLabel on ProductForm {
   String get label => switch (this) {
         ProductForm.cream => 'Krem',

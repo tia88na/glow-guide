@@ -2,9 +2,12 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/look.dart';
 import '../theme/glow_colors.dart';
+import 'dashed_path.dart';
 import 'svg_path.dart';
 
 /// A drawn face that stands in for the camera picture until the camera is
@@ -21,6 +24,10 @@ class MannequinFace extends StatelessWidget {
     this.viewport = defaultViewport,
     this.makeup = MannequinMakeup.bare,
     this.backdropColor,
+    this.zones = const [],
+    this.zoneStyle = FaceZoneStyle.chart,
+    this.zonePulse,
+    this.semanticLabel,
   });
 
   /// Head and shoulders, as on the scan result screen.
@@ -38,11 +45,25 @@ class MannequinFace extends StatelessWidget {
   /// e.g. a look's accent colour.
   final Color? backdropColor;
 
+  /// Zones a step paints, marked on the face: a tint under the brows, eyes
+  /// and lips, and a dashed outline over them.
+  final List<ZoneId> zones;
+
+  final FaceZoneStyle zoneStyle;
+
+  /// Runs between 0 and 1 to make the zones' tint breathe; null keeps it
+  /// still.
+  final Animation<double>? zonePulse;
+
+  /// What a screen reader says in place of the default description.
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       image: true,
-      label: showScan ? 'Taranan yüz ve eşleşen yüz noktaları' : 'Örnek yüz',
+      label: semanticLabel ??
+          (showScan ? 'Taranan yüz ve eşleşen yüz noktaları' : 'Örnek yüz'),
       child: SizedBox.expand(
         child: CustomPaint(
           painter: _MannequinPainter(
@@ -50,11 +71,24 @@ class MannequinFace extends StatelessWidget {
             viewport: viewport,
             makeup: makeup,
             backdropColor: backdropColor,
+            zones: zones,
+            zoneStyle: zoneStyle,
+            zonePulse: zonePulse,
           ),
         ),
       ),
     );
   }
+}
+
+/// How [MannequinFace] marks a step's zones.
+enum FaceZoneStyle {
+  /// A light tint with a thin dashed edge: the face chart.
+  chart,
+
+  /// A stronger tint with a white edge under the dashes, and the face
+  /// points the guides follow: guides over a camera picture.
+  guide,
 }
 
 /// Makeup drawn on [MannequinFace], so a look card can show what the look
@@ -177,12 +211,18 @@ class _MannequinPainter extends CustomPainter {
     required this.viewport,
     required this.makeup,
     required this.backdropColor,
-  });
+    required this.zones,
+    required this.zoneStyle,
+    required this.zonePulse,
+  }) : super(repaint: zonePulse);
 
   final bool showScan;
   final Rect viewport;
   final MannequinMakeup makeup;
   final Color? backdropColor;
+  final List<ZoneId> zones;
+  final FaceZoneStyle zoneStyle;
+  final Animation<double>? zonePulse;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -264,6 +304,7 @@ class _MannequinPainter extends CustomPainter {
     _paintPair(canvas, makeup.smokeInner, 1, 155, 234, 30, 16);
     _paintPair(canvas, makeup.lidWash, 1, 155, 232, 25, 11);
     _paintPair(canvas, makeup.lowerSmudge, 1, 156, 251, 22, 4.5);
+    _paintZoneTints(canvas);
     canvas.restore();
 
     final brow = _stroke(
@@ -320,6 +361,53 @@ class _MannequinPainter extends CustomPainter {
           cap: StrokeCap.round,
         ),
       );
+    }
+    _paintZoneEdges(canvas);
+  }
+
+  /// The tint of each zone; drawn inside the face, before the brows, eyes
+  /// and lips, so those stay crisp on top.
+  void _paintZoneTints(Canvas canvas) {
+    if (zones.isEmpty) return;
+    final (still, low, high) = switch (zoneStyle) {
+      FaceZoneStyle.chart => (0.22, 0.18, 0.34),
+      FaceZoneStyle.guide => (0.34, 0.26, 0.44),
+    };
+    final pulse = zonePulse;
+    final opacity = pulse == null ? still : low + (high - low) * pulse.value;
+    final tint = Paint()
+      ..color = GlowColors.primary.withValues(alpha: opacity);
+    for (final zone in zones.toSet()) {
+      canvas.drawPath(_zonePaths[zone]!, tint);
+    }
+  }
+
+  /// The dashed edge of each zone, over everything, kept inside the face;
+  /// as guides, also the jaw line and face points they follow.
+  void _paintZoneEdges(Canvas canvas) {
+    if (zones.isEmpty) return;
+    final guide = zoneStyle == FaceZoneStyle.guide;
+    canvas
+      ..save()
+      ..clipPath(_face);
+    if (guide) {
+      final halo = _stroke(_white.withValues(alpha: 0.8), 4);
+      for (final zone in zones.toSet()) {
+        canvas.drawPath(_zonePaths[zone]!, halo);
+      }
+    }
+    final edges = guide ? _guideEdges : _chartEdges;
+    final dash = _stroke(GlowColors.primary, guide ? 1.8 : 1.4);
+    for (final zone in zones.toSet()) {
+      canvas.drawPath(edges[zone]!, dash);
+    }
+    canvas.restore();
+
+    if (!guide) return;
+    canvas.drawPath(_jawLine, _stroke(_white.withValues(alpha: 0.42), 1.1));
+    final point = Paint()..color = _white;
+    for (final landmark in _landmarks) {
+      canvas.drawCircle(landmark, 2.2, point);
     }
   }
 
@@ -420,7 +508,10 @@ class _MannequinPainter extends CustomPainter {
       oldDelegate.showScan != showScan ||
       oldDelegate.viewport != viewport ||
       oldDelegate.makeup != makeup ||
-      oldDelegate.backdropColor != backdropColor;
+      oldDelegate.backdropColor != backdropColor ||
+      !listEquals(oldDelegate.zones, zones) ||
+      oldDelegate.zoneStyle != zoneStyle ||
+      oldDelegate.zonePulse != zonePulse;
 }
 
 Paint _stroke(Color color, double width, {StrokeCap cap = StrokeCap.butt}) {
@@ -528,3 +619,102 @@ const _landmarks = [
   Offset(118, 330),
   Offset(272, 330),
 ];
+
+/// The outline of each face zone, in the drawing's units, as the design
+/// canvas marks them.
+final _zonePaths = {for (final zone in ZoneId.values) zone: _zonePath(zone)};
+
+/// [_zonePaths] cut into dashes for the face chart.
+final _chartEdges = {
+  for (final MapEntry(:key, :value) in _zonePaths.entries)
+    key: dashedPath(value, dash: 3.5, gap: 3),
+};
+
+/// [_zonePaths] cut into dashes for the camera guides.
+final _guideEdges = {
+  for (final MapEntry(:key, :value) in _zonePaths.entries)
+    key: dashedPath(value, dash: 4, gap: 3),
+};
+
+/// Left and right are the drawing's; a zone on the right is the mirror
+/// image of the one on the left.
+Path _zonePath(ZoneId zone) => switch (zone) {
+      ZoneId.wholeFace => _face.transform(_scaleAbout(195, 262, 0.93)),
+      ZoneId.underEyeLeft => _underEye,
+      ZoneId.underEyeRight => _mirrored(_underEye),
+      ZoneId.templeLeft => _ellipse(110, 214, 11, 22),
+      ZoneId.templeRight => _mirrored(_ellipse(110, 214, 11, 22)),
+      ZoneId.jawLeft => _ellipse(136, 352, 24, 8, degrees: 55),
+      ZoneId.jawRight => _mirrored(_ellipse(136, 352, 24, 8, degrees: 55)),
+      ZoneId.noseSideLeft => _ellipse(182, 276, 4.5, 20),
+      ZoneId.noseSideRight => _mirrored(_ellipse(182, 276, 4.5, 20)),
+      ZoneId.noseBridge => _ellipse(195, 272, 4.5, 26),
+      ZoneId.cheekLeft => _ellipse(140, 298, 28, 15),
+      ZoneId.cheekRight => _mirrored(_ellipse(140, 298, 28, 15)),
+      ZoneId.cheekboneLeft => _ellipse(128, 278, 22, 6.5, degrees: 20),
+      ZoneId.cheekboneRight =>
+        _mirrored(_ellipse(128, 278, 22, 6.5, degrees: 20)),
+      ZoneId.cupidsBow => _ellipse(195, 336, 12, 4),
+      ZoneId.chin => _ellipse(195, 388, 16, 9),
+      ZoneId.eyelidLeft => _ellipse(155, 229, 21, 8),
+      ZoneId.eyelidRight => _mirrored(_ellipse(155, 229, 21, 8)),
+      ZoneId.lashLineLeft => _lashLineZone,
+      ZoneId.lashLineRight => _mirrored(_lashLineZone),
+      ZoneId.browLeft => _browZone,
+      ZoneId.browRight => _mirrored(_browZone),
+      ZoneId.lips => _lipsZone,
+    };
+
+/// The concealer triangle under the eye, its tip on the cheek.
+final _underEye = Path()
+  ..moveTo(137, 251)
+  ..lineTo(177, 246)
+  ..lineTo(160, 288)
+  ..close();
+
+/// A band along the upper lashes, with the flick of a wing.
+final _lashLineZone = svgPath(
+  'M118 233L128 238C139 219 168 214 184 232'
+  'L180 239C166 227 142 230 131 245Z',
+);
+
+final _browZone = svgPath(
+  'M121 215C139 195 168 191 186 201L185 209C166 203 143 206 128 219Z',
+);
+
+final _lipsZone = svgPath(
+  'M158 351C171 337 186 333 195 339C204 333 219 337 232 351'
+  'C215 377 175 377 158 351Z',
+);
+
+/// An ellipse centred on ([cx], [cy]), turned clockwise by [degrees].
+Path _ellipse(double cx, double cy, double rx, double ry, {double degrees = 0}) {
+  final path = Path()..addOval(_oval(cx, cy, rx, ry));
+  if (degrees == 0) return path;
+  final angle = degrees * math.pi / 180;
+  final cos = math.cos(angle);
+  final sin = math.sin(angle);
+  return path.transform(Float64List.fromList([
+    cos, sin, 0, 0, //
+    -sin, cos, 0, 0, //
+    0, 0, 1, 0, //
+    cx - cos * cx + sin * cy, cy - sin * cx - cos * cy, 0, 1,
+  ]));
+}
+
+/// [path] reflected across the middle of the face.
+Path _mirrored(Path path) => path.transform(Float64List.fromList([
+      -1, 0, 0, 0, //
+      0, 1, 0, 0, //
+      0, 0, 1, 0, //
+      _mirrorX, 0, 0, 1,
+    ]));
+
+/// Scales by [factor] about ([cx], [cy]).
+Float64List _scaleAbout(double cx, double cy, double factor) =>
+    Float64List.fromList([
+      factor, 0, 0, 0, //
+      0, factor, 0, 0, //
+      0, 0, 1, 0, //
+      cx * (1 - factor), cy * (1 - factor), 0, 1,
+    ]);

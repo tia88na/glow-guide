@@ -46,6 +46,42 @@ String stepDurationSpoken(int seconds) => seconds < 60
     ? '$seconds saniye'
     : '${_halfMinutes(seconds)} dakika';
 
+/// Where [step] goes on the face, for its zone chip: the step's own label
+/// when it has one, otherwise [zonesText] of its zones.
+String stepZoneText(LookStep step) {
+  final label = step.zoneLabel?.trim();
+  return label == null || label.isEmpty ? zonesText(step.zones) : label;
+}
+
+/// [zones] in Turkish, in their order, a zone and its other side named once
+/// together: "Şakaklar, çene hattı, burun yanları".
+String zonesText(List<ZoneId> zones) {
+  final names = <String>[];
+  final named = <ZoneId>{};
+  for (final zone in zones) {
+    if (!named.add(zone)) continue;
+    final other = zone.otherSide;
+    if (other != null && zones.contains(other)) {
+      named.add(other);
+      names.add(zone.pairPhrase ?? zone.phrase);
+    } else {
+      names.add(zone.phrase);
+    }
+  }
+  return _capitalised(names.join(', '));
+}
+
+/// [text] with a capital first letter, the Turkish way: "i" becomes "İ".
+String _capitalised(String text) {
+  if (text.isEmpty) return text;
+  final first = switch (text[0]) {
+    'i' => 'İ',
+    'ı' => 'I',
+    final letter => letter.toUpperCase(),
+  };
+  return '$first${text.substring(1)}';
+}
+
 /// Minutes to the nearest half, with a decimal comma: "1", "1,5".
 String _halfMinutes(int seconds) {
   final halves = (seconds / 30).round();

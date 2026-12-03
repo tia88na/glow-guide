@@ -40,6 +40,10 @@ abstract final class GlowColors {
   /// Tick marks and "done" badges.
   static const success = Color(0xFF2E8A59);
 
+  /// Green words on white, such as "Sende var" (6:1). [success] is too light
+  /// for small text (4.3:1).
+  static const successText = Color(0xFF23704A);
+
   /// Face landmarks drawn on a light picture.
   static const scanGreen = Color(0xFF4FBF86);
 
