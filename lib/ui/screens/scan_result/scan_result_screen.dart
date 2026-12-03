@@ -8,6 +8,7 @@ import '../../data/face_advice.dart';
 import '../../data/face_profile_edit.dart';
 import '../../data/labels.dart';
 import '../../theme/glow_colors.dart';
+import '../../theme/system_bars.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/mannequin_face.dart';
 import 'trait_picker_sheet.dart';
@@ -94,7 +95,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     ];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _overlayStyle,
+      value: glowLightSystemBars,
       child: Scaffold(
         body: Column(
           children: [
@@ -168,15 +169,6 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     );
   }
 }
-
-/// Dark status bar icons over the light picture.
-const _overlayStyle = SystemUiOverlayStyle(
-  statusBarColor: Color(0x00000000),
-  statusBarIconBrightness: Brightness.dark,
-  statusBarBrightness: Brightness.light,
-  systemNavigationBarColor: GlowColors.background,
-  systemNavigationBarIconBrightness: Brightness.dark,
-);
 
 class _Hero extends StatelessWidget {
   const _Hero({this.preview});

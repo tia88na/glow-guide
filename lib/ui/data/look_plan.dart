@@ -22,3 +22,27 @@ List<LookStep> missingSteps(Look look, List<UserProduct> products) => [
       for (final step in look.steps)
         if (productForStep(step, products) == null) step,
     ];
+
+/// Categories [look] needs that the user owns nothing in, in look order,
+/// each once: what to buy before the look is complete.
+List<ProductCategory> missingCategories(
+  Look look,
+  List<UserProduct> products,
+) =>
+    {for (final step in missingSteps(look, products)) step.category}.toList();
+
+/// About how long [look] takes, in whole minutes, from the steps that have
+/// an estimate; null when none has.
+int? estimatedMinutes(Look look) {
+  var seconds = 0;
+  var known = false;
+  for (final step in look.steps) {
+    final estimate = step.estimatedSeconds;
+    if (estimate == null) continue;
+    seconds += estimate;
+    known = true;
+  }
+  if (!known) return null;
+  final minutes = (seconds / 60).round();
+  return minutes < 1 ? 1 : minutes;
+}

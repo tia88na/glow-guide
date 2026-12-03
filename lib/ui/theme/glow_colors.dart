@@ -49,6 +49,12 @@ abstract final class GlowColors {
   /// Dark chips and bands.
   static const night = Color(0xFF261D1A);
 
+  /// Secondary text and icons on [night] (9.2:1).
+  static const onNightSoft = Color(0xFFCDBFB7);
+
+  /// Progress fill on a [night] card.
+  static const progressOnNight = Color(0xFFE9A28C);
+
   /// Hairline borders of cards and tiles.
   static const outline = Color(0xFFEEE5DF);
 

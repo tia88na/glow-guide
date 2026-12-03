@@ -3,10 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/look.dart';
 import '../data/labels.dart';
 import '../data/look_plan.dart';
+import '../data/look_progress.dart';
 import '../data/look_repository.dart';
 import '../data/mock_data.dart';
+import '../screens/home/home_screen.dart';
 import '../screens/scan_result/scan_result_screen.dart';
 import '../theme/glow_colors.dart';
+import '../widgets/glow_nav_bar.dart';
 
 /// Developer menu: opens each screen on its own, without the camera, and
 /// checks that the mock data loads. Not part of the product.
@@ -28,7 +31,7 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
     // here once it is built.
     final screens = <(String, String, VoidCallback?)>[
       ('Yüz tarama sonucu', 'Yüz profili, iki öneri, devam', _openScanResult),
-      ('Ana ekran', 'Kaldığın yer, görünümler, kısayollar', null),
+      ('Ana ekran', 'Kaldığın yer, görünümler, kısayollar', _openHome),
       ('Görünümler', 'Liste, filtre, görünüm ayrıntısı', null),
       ('Ürünlerim', 'Kategoriye göre ürünler, ara, ekle, çıkar', null),
       ('Adım ekranı', 'Adım adım uygulama, yüz alanı', null),
@@ -89,6 +92,43 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
     );
   }
 
+  /// The bundled looks and the mock ones, Clean Girl left at its third
+  /// step.
+  Future<void> _openHome() async {
+    final List<Look> bundled;
+    try {
+      bundled = await _looks;
+    } on Object {
+      _say('Görünümler okunamadı.');
+      return;
+    }
+    if (!mounted) return;
+    final looks = [...bundled, ...mockExtraLooks];
+    final started = looks.firstWhere(
+      (look) => look.id == 'clean_girl',
+      orElse: () => looks.first,
+    );
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => HomeScreen(
+          profile: mockFaceProfile,
+          looks: looks,
+          products: mockProducts,
+          progress: LookProgress(look: started, doneSteps: 2),
+          onScan: () => _say('Kamera henüz bağlı değil.'),
+          onAddProduct: () => _say('Ürün ekleme henüz yok.'),
+          onContinue: () => _say('Adım ekranı henüz yok.'),
+          onOpenLook: (look) => _say('${look.name}: ayrıntı henüz yok.'),
+          onSeeAllLooks: () => _say('Görünüm listesi henüz yok.'),
+          onTabSelected: (tab) {
+            if (tab != GlowTab.home) _say('${tab.label} henüz yok.');
+          },
+        ),
+      ),
+    );
+  }
+
   void _say(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -99,8 +139,9 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
     return [
       'Yüz profili: ${_profileLine(mockFaceProfile)}',
       'Ürünler: ${mockProducts.length}',
-      'Görünümler: ${looks.length}',
-      for (final look in looks) _lookLine(look),
+      'Görünümler: ${looks.length} dosyadan, '
+          '${mockExtraLooks.length} örnek',
+      for (final look in [...looks, ...mockExtraLooks]) _lookLine(look),
     ];
   }
 
@@ -109,11 +150,11 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
       '${profile.skinType.label} · ${profile.undertone.label}';
 
   String _lookLine(Look look) {
-    final missing = missingSteps(look, mockProducts);
-    final doable = look.stepCount - missing.length;
-    final missingText = missing.isEmpty
+    final doable = look.stepCount - missingSteps(look, mockProducts).length;
+    final toBuy = missingCategories(look, mockProducts);
+    final missingText = toBuy.isEmpty
         ? ''
-        : ' · eksik: ${missing.map((s) => s.category.label).join(', ')}';
+        : ' · eksik: ${toBuy.map((category) => category.label).join(', ')}';
     return '${look.name} (${look.difficulty.label}): ${look.stepCount} adım, '
         '$doable tanesi elindeki ürünlerle$missingText';
   }

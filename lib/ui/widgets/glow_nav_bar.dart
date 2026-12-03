@@ -1,0 +1,134 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/glow_colors.dart';
+import 'glow_line_icon.dart';
+
+/// The app's main sections, in the order of the bottom bar.
+enum GlowTab {
+  home('Ana sayfa', GlowIconShape.home),
+  looks('Görünümler', GlowIconShape.sparkle),
+  products('Ürünlerim', GlowIconShape.lipstick),
+  eyeGuide('Göz rehberi', GlowIconShape.eye);
+
+  const GlowTab(this.label, this.icon);
+
+  final String label;
+  final GlowIconShape icon;
+}
+
+/// Dark bar floating over the bottom of the main screens, the open section
+/// on a light pill. Design B ("Vitrin") on the canvas.
+class GlowNavBar extends StatelessWidget {
+  const GlowNavBar({super.key, required this.selected, this.onSelected});
+
+  final GlowTab selected;
+
+  /// Called with the tab tapped, the open one included.
+  final ValueChanged<GlowTab>? onSelected;
+
+  /// Height at normal text size. Larger text makes the bar a little taller.
+  static const height = 64.0;
+
+  static const _padding = 6.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final onSelected = this.onSelected;
+
+    // Labels follow the text size up to 1.3× and are then shrunk to fit,
+    // so the four tabs always share one row.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: GlowColors.night,
+          borderRadius: BorderRadius.circular(height / 2),
+          boxShadow: [
+            BoxShadow(
+              color: GlowColors.night.withValues(alpha: 0.28),
+              blurRadius: 28,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(_padding),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: height - 2 * _padding),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, tab) in GlowTab.values.indexed) ...[
+                    if (index > 0) const SizedBox(width: 4),
+                    Expanded(
+                      child: _NavItem(
+                        tab: tab,
+                        selected: tab == selected,
+                        onTap: onSelected == null ? null : () => onSelected(tab),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({required this.tab, required this.selected, this.onTap});
+
+  final GlowTab tab;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontSize: 11,
+          height: 1.25,
+          letterSpacing: 0,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          color: selected ? GlowColors.ink : GlowColors.onNightSoft,
+        );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? GlowColors.blush : const Color(0x00000000),
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashColor: selected ? null : Colors.white.withValues(alpha: 0.12),
+          highlightColor: const Color(0x00000000),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                GlowLineIcon(
+                  tab.icon,
+                  size: 22,
+                  color: selected
+                      ? GlowColors.accentDeep
+                      : GlowColors.onNightSoft,
+                ),
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(tab.label, maxLines: 1, style: style),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

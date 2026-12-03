@@ -146,5 +146,13 @@ ThemeData buildGlowTheme() {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
     ),
+    // Messages float, like the bottom bar of the main screens, and open
+    // just above it.
+    snackBarTheme: const SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+      ),
+    ),
   );
 }

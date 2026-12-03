@@ -25,6 +25,21 @@ enum GlowIconShape {
 
   /// Tick: the chosen option.
   check,
+
+  /// Face in a viewfinder: scan the face.
+  scanFace,
+
+  /// Plus: add.
+  plus,
+
+  /// House: the home tab.
+  home,
+
+  /// Two sparkles: the looks tab.
+  sparkle,
+
+  /// Lipstick: the products tab.
+  lipstick,
 }
 
 /// Thin line icon on a 24-unit grid with rounded ends, like the icons on
@@ -165,6 +180,73 @@ Path _buildPath(GlowIconShape shape) {
         ..moveTo(5, 12.5)
         ..lineTo(9.5, 17)
         ..lineTo(19, 7.5);
+    case GlowIconShape.scanFace:
+      // Four viewfinder corners around a small face.
+      return Path()
+        ..moveTo(4, 8)
+        ..lineTo(4, 6)
+        ..cubicTo(4, 4.9, 4.9, 4, 6, 4)
+        ..lineTo(8, 4)
+        ..moveTo(16, 4)
+        ..lineTo(18, 4)
+        ..cubicTo(19.1, 4, 20, 4.9, 20, 6)
+        ..lineTo(20, 8)
+        ..moveTo(20, 16)
+        ..lineTo(20, 18)
+        ..cubicTo(20, 19.1, 19.1, 20, 18, 20)
+        ..lineTo(16, 20)
+        ..moveTo(8, 20)
+        ..lineTo(6, 20)
+        ..cubicTo(4.9, 20, 4, 19.1, 4, 18)
+        ..lineTo(4, 16)
+        ..moveTo(12, 7.5)
+        ..cubicTo(14.3, 7.5, 15.6, 9.3, 15.6, 11.7)
+        ..cubicTo(15.6, 14.3, 14, 16.5, 12, 16.5)
+        ..cubicTo(10, 16.5, 8.4, 14.3, 8.4, 11.7)
+        ..cubicTo(8.4, 9.3, 9.7, 7.5, 12, 7.5)
+        ..close();
+    case GlowIconShape.plus:
+      return Path()
+        ..moveTo(12, 5)
+        ..lineTo(12, 19)
+        ..moveTo(5, 12)
+        ..lineTo(19, 12);
+    case GlowIconShape.home:
+      return Path()
+        ..moveTo(4, 10.5)
+        ..lineTo(12, 4)
+        ..lineTo(20, 10.5)
+        ..lineTo(20, 19)
+        ..cubicTo(20, 19.55, 19.55, 20, 19, 20)
+        ..lineTo(14.5, 20)
+        ..lineTo(14.5, 14.5)
+        ..lineTo(9.5, 14.5)
+        ..lineTo(9.5, 20)
+        ..lineTo(5, 20)
+        ..cubicTo(4.45, 20, 4, 19.55, 4, 19)
+        ..close();
+    case GlowIconShape.sparkle:
+      return Path()
+        ..moveTo(12, 3.5)
+        ..cubicTo(12.6, 7.4, 14.6, 9.4, 18.5, 10)
+        ..cubicTo(14.6, 10.6, 12.6, 12.6, 12, 16.5)
+        ..cubicTo(11.4, 12.6, 9.4, 10.6, 5.5, 10)
+        ..cubicTo(9.4, 9.4, 11.4, 7.4, 12, 3.5)
+        ..close()
+        ..moveTo(18, 15.5)
+        ..cubicTo(18.3, 17, 19, 17.7, 20.5, 18)
+        ..cubicTo(19, 18.3, 18.3, 19, 18, 20.5)
+        ..cubicTo(17.7, 19, 17, 18.3, 15.5, 18)
+        ..cubicTo(17, 17.7, 17.7, 17, 18, 15.5)
+        ..close();
+    case GlowIconShape.lipstick:
+      return Path()
+        ..addRect(const Rect.fromLTRB(8.5, 12.5, 15.5, 21))
+        ..moveTo(10, 12.5)
+        ..lineTo(10, 7.8)
+        ..cubicTo(10, 7.3, 10.3, 6.8, 10.8, 6.5)
+        ..lineTo(14, 4.5)
+        ..lineTo(14, 12.5);
   }
 }
 

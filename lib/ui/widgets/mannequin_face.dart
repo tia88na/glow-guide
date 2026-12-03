@@ -19,6 +19,8 @@ class MannequinFace extends StatelessWidget {
     super.key,
     this.showScan = false,
     this.viewport = defaultViewport,
+    this.makeup = MannequinMakeup.bare,
+    this.backdropColor,
   });
 
   /// Head and shoulders, as on the scan result screen.
@@ -29,6 +31,13 @@ class MannequinFace extends StatelessWidget {
 
   final Rect viewport;
 
+  /// Makeup on the face; the scan result screen shows it bare.
+  final MannequinMakeup makeup;
+
+  /// Flat colour behind the head in place of the soft grey-beige gradient,
+  /// e.g. a look's accent colour.
+  final Color? backdropColor;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -36,18 +45,144 @@ class MannequinFace extends StatelessWidget {
       label: showScan ? 'Taranan yüz ve eşleşen yüz noktaları' : 'Örnek yüz',
       child: SizedBox.expand(
         child: CustomPaint(
-          painter: _MannequinPainter(showScan: showScan, viewport: viewport),
+          painter: _MannequinPainter(
+            showScan: showScan,
+            viewport: viewport,
+            makeup: makeup,
+            backdropColor: backdropColor,
+          ),
         ),
       ),
     );
   }
 }
 
+/// Makeup drawn on [MannequinFace], so a look card can show what the look
+/// gives. Opacities run from 0 to 1; a layer with a null colour or a zero
+/// opacity is left out. Widths are in the drawing's units.
+@immutable
+class MannequinMakeup {
+  const MannequinMakeup({
+    this.blush = 0.22,
+    this.highlight = 0,
+    this.bronzer = 0,
+    this.lidWash,
+    this.smokeOuter,
+    this.smokeInner,
+    this.lowerSmudge,
+    this.browWidth = 5,
+    this.lashWidth = 2.8,
+    this.wing = EyelinerWing.none,
+    this.crease = true,
+    this.upperLip = const Color(0xFFB9705F),
+    this.lowerLip = const Color(0xFFCF8E7E),
+    this.lipShine = 0.25,
+  });
+
+  /// A touch of colour on the cheeks and natural lips: the face of the scan
+  /// result screen.
+  static const bare = MannequinMakeup();
+
+  /// Opacity of the blush on the apples of the cheeks.
+  final double blush;
+
+  /// Opacity of the white highlight on the cheekbones.
+  final double highlight;
+
+  /// Opacity of the bronzer under the cheekbones.
+  final double bronzer;
+
+  /// Soft colour over the whole lid.
+  final Color? lidWash;
+
+  /// Wide, light shadow around the eye: the outer layer of a smoky eye.
+  final Color? smokeOuter;
+
+  /// Darker shadow close to the eye: the inner layer of a smoky eye.
+  final Color? smokeInner;
+
+  /// Smudged colour under the lower lashes.
+  final Color? lowerSmudge;
+
+  final double browWidth;
+
+  /// Width of the upper lash line.
+  final double lashWidth;
+
+  final EyelinerWing wing;
+
+  /// Draws the line of the lid crease; a smoky eye covers it.
+  final bool crease;
+
+  final Color upperLip;
+  final Color lowerLip;
+
+  /// Opacity of the shine line on the lower lip.
+  final double lipShine;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MannequinMakeup &&
+      other.blush == blush &&
+      other.highlight == highlight &&
+      other.bronzer == bronzer &&
+      other.lidWash == lidWash &&
+      other.smokeOuter == smokeOuter &&
+      other.smokeInner == smokeInner &&
+      other.lowerSmudge == lowerSmudge &&
+      other.browWidth == browWidth &&
+      other.lashWidth == lashWidth &&
+      other.wing == wing &&
+      other.crease == crease &&
+      other.upperLip == upperLip &&
+      other.lowerLip == lowerLip &&
+      other.lipShine == lipShine;
+
+  @override
+  int get hashCode => Object.hash(
+        blush,
+        highlight,
+        bronzer,
+        lidWash,
+        smokeOuter,
+        smokeInner,
+        lowerSmudge,
+        browWidth,
+        lashWidth,
+        wing,
+        crease,
+        upperLip,
+        lowerLip,
+        lipShine,
+      );
+}
+
+/// The flick of eyeliner at the outer corner of the eye.
+enum EyelinerWing {
+  none,
+
+  /// Short and low.
+  kitten,
+
+  /// Thick and level, blended into the shadow.
+  smudged,
+
+  /// Long and lifted.
+  cat,
+}
+
 class _MannequinPainter extends CustomPainter {
-  const _MannequinPainter({required this.showScan, required this.viewport});
+  const _MannequinPainter({
+    required this.showScan,
+    required this.viewport,
+    required this.makeup,
+    required this.backdropColor,
+  });
 
   final bool showScan;
   final Rect viewport;
+  final MannequinMakeup makeup;
+  final Color? backdropColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -68,16 +203,19 @@ class _MannequinPainter extends CustomPainter {
   }
 
   void _paintPortrait(Canvas canvas) {
+    final backdropColor = this.backdropColor;
     canvas
       ..drawRect(
         _backdrop,
-        Paint()
-          ..shader = _ellipticalGradient(
-            center: const Offset(195, 210),
-            radiusX: 385,
-            radiusY: 350,
-            colors: const [Color(0xFFEFE6DF), Color(0xFFD6C7BD)],
-          ),
+        backdropColor != null
+            ? (Paint()..color = backdropColor)
+            : (Paint()
+              ..shader = _ellipticalGradient(
+                center: const Offset(195, 210),
+                radiusX: 385,
+                radiusY: 350,
+                colors: const [Color(0xFFEFE6DF), Color(0xFFD6C7BD)],
+              )),
       )
       ..drawPath(_backHair, Paint()..color = _hairColor)
       ..drawPath(_garment, Paint()..color = const Color(0xFFCDB8AA))
@@ -113,12 +251,27 @@ class _MannequinPainter extends CustomPainter {
       )
       ..drawPath(_fringe, Paint()..color = _hairColor);
 
-    final blush = Paint()
-      ..color = const Color(0xFFE59C8B).withValues(alpha: 0.22);
-    final brow = _stroke(const Color(0xFF5B4038), 5, cap: StrokeCap.round);
+    // Cheeks and lids, each layer on both sides of the face, before the
+    // brows and eyes so those stay crisp on top. Kept inside the face, so
+    // bronzer on the outer cheek does not spill onto the ears and hair.
     canvas
-      ..drawOval(_oval(140, 298, 28, 15), blush)
-      ..drawOval(_oval(250, 298, 28, 15), blush)
+      ..save()
+      ..clipPath(_face);
+    _paintPair(canvas, const Color(0xFFB07A5F), makeup.bronzer, 122, 280, 22, 30);
+    _paintPair(canvas, const Color(0xFFE59C8B), makeup.blush, 140, 298, 28, 15);
+    _paintPair(canvas, _white, makeup.highlight, 150, 276, 15, 6);
+    _paintPair(canvas, makeup.smokeOuter, 1, 150, 230, 34, 20);
+    _paintPair(canvas, makeup.smokeInner, 1, 155, 234, 30, 16);
+    _paintPair(canvas, makeup.lidWash, 1, 155, 232, 25, 11);
+    _paintPair(canvas, makeup.lowerSmudge, 1, 156, 251, 22, 4.5);
+    canvas.restore();
+
+    final brow = _stroke(
+      const Color(0xFF5B4038),
+      makeup.browWidth,
+      cap: StrokeCap.round,
+    );
+    canvas
       ..drawPath(_browLeft, brow)
       ..drawPath(_browRight, brow);
 
@@ -128,6 +281,7 @@ class _MannequinPainter extends CustomPainter {
       iris: const Offset(156, 239),
       lash: _lashLeft,
       crease: _creaseLeft,
+      mirrored: false,
     );
     _paintEye(
       canvas,
@@ -135,6 +289,7 @@ class _MannequinPainter extends CustomPainter {
       iris: const Offset(234, 239),
       lash: _lashRight,
       crease: _creaseRight,
+      mirrored: true,
     );
 
     canvas
@@ -154,12 +309,36 @@ class _MannequinPainter extends CustomPainter {
         _oval(195, 306, 9, 5),
         Paint()..color = _white.withValues(alpha: 0.22),
       )
-      ..drawPath(_upperLip, Paint()..color = const Color(0xFFB9705F))
-      ..drawPath(_lowerLip, Paint()..color = const Color(0xFFCF8E7E))
-      ..drawPath(
+      ..drawPath(_upperLip, Paint()..color = makeup.upperLip)
+      ..drawPath(_lowerLip, Paint()..color = makeup.lowerLip);
+    if (makeup.lipShine > 0) {
+      canvas.drawPath(
         _lipShine,
-        _stroke(_white.withValues(alpha: 0.25), 2, cap: StrokeCap.round),
+        _stroke(
+          _white.withValues(alpha: makeup.lipShine),
+          2,
+          cap: StrokeCap.round,
+        ),
       );
+    }
+  }
+
+  /// An ellipse centred on ([cx], [cy]) on the left of the face and its
+  /// mirror image on the right.
+  void _paintPair(
+    Canvas canvas,
+    Color? color,
+    double opacity,
+    double cx,
+    double cy,
+    double rx,
+    double ry,
+  ) {
+    if (color == null || opacity <= 0) return;
+    final paint = Paint()..color = color.withValues(alpha: color.a * opacity);
+    canvas
+      ..drawOval(_oval(cx, cy, rx, ry), paint)
+      ..drawOval(_oval(_mirrorX - cx, cy, rx, ry), paint);
   }
 
   void _paintEye(
@@ -168,7 +347,9 @@ class _MannequinPainter extends CustomPainter {
     required Offset iris,
     required Path lash,
     required Path crease,
+    required bool mirrored,
   }) {
+    const liner = Color(0xFF2C201D);
     canvas
       ..drawPath(eye, Paint()..color = const Color(0xFFFBF6F2))
       ..save()
@@ -179,12 +360,33 @@ class _MannequinPainter extends CustomPainter {
       ..restore()
       ..drawPath(
         lash,
-        _stroke(const Color(0xFF2C201D), 2.8, cap: StrokeCap.round),
-      )
-      ..drawPath(
+        _stroke(liner, makeup.lashWidth, cap: StrokeCap.round),
+      );
+
+    // Wings are given for the left eye; the right one is its mirror image.
+    final wing = switch (makeup.wing) {
+      EyelinerWing.none => null,
+      EyelinerWing.kitten => (const Offset(131, 240), const Offset(122, 235), 2.4),
+      EyelinerWing.smudged => (const Offset(131, 240), const Offset(121, 236), 3.0),
+      EyelinerWing.cat => (const Offset(133, 240), const Offset(121, 233), 2.6),
+    };
+    if (wing != null) {
+      final (start, end, width) = wing;
+      Offset side(Offset point) =>
+          mirrored ? Offset(_mirrorX - point.dx, point.dy) : point;
+      canvas.drawLine(
+        side(start),
+        side(end),
+        _stroke(liner, width, cap: StrokeCap.round),
+      );
+    }
+
+    if (makeup.crease) {
+      canvas.drawPath(
         crease,
         _stroke(const Color(0xFFC99A85).withValues(alpha: 0.7), 1.3),
       );
+    }
   }
 
   void _paintScan(Canvas canvas) {
@@ -215,7 +417,10 @@ class _MannequinPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MannequinPainter oldDelegate) =>
-      oldDelegate.showScan != showScan || oldDelegate.viewport != viewport;
+      oldDelegate.showScan != showScan ||
+      oldDelegate.viewport != viewport ||
+      oldDelegate.makeup != makeup ||
+      oldDelegate.backdropColor != backdropColor;
 }
 
 Paint _stroke(Color color, double width, {StrokeCap cap = StrokeCap.butt}) {
@@ -256,6 +461,10 @@ Shader _ellipticalGradient({
 
 const _white = Color(0xFFFFFFFF);
 const _hairColor = Color(0xFF3E2C26);
+
+/// The face is symmetric about x = 195, so the mirror image of a point at x
+/// is at 390 - x.
+const _mirrorX = 390.0;
 const _backdrop = Rect.fromLTWH(-80, 0, 550, 500);
 
 final _backHair = svgPath(

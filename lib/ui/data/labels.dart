@@ -14,6 +14,16 @@ extension FaceShapeLabel on FaceShape {
         FaceShape.heart => 'Kalp',
         FaceShape.diamond => 'Elmas',
       };
+
+  /// The label as a phrase that stands alone, e.g. "Uzun oval yüz".
+  String get phrase => switch (this) {
+        FaceShape.oval => 'Oval yüz',
+        FaceShape.longOval => 'Uzun oval yüz',
+        FaceShape.round => 'Yuvarlak yüz',
+        FaceShape.square => 'Kare yüz',
+        FaceShape.heart => 'Kalp biçimli yüz',
+        FaceShape.diamond => 'Elmas biçimli yüz',
+      };
 }
 
 extension EyeShapeLabel on EyeShape {
@@ -25,6 +35,16 @@ extension EyeShapeLabel on EyeShape {
         EyeShape.upturned => 'Yukarı çekik',
         EyeShape.downturned => 'Aşağı çekik',
       };
+
+  /// The label as a phrase that stands alone, e.g. "Badem göz".
+  String get phrase => switch (this) {
+        EyeShape.almond => 'Badem göz',
+        EyeShape.monolid => 'Tek katlı göz kapağı',
+        EyeShape.hooded => 'Düşük göz kapağı',
+        EyeShape.round => 'Yuvarlak göz',
+        EyeShape.upturned => 'Yukarı çekik göz',
+        EyeShape.downturned => 'Aşağı çekik göz',
+      };
 }
 
 extension SkinTypeLabel on SkinType {
@@ -34,6 +54,9 @@ extension SkinTypeLabel on SkinType {
         SkinType.combination => 'Karma',
         SkinType.normal => 'Normal',
       };
+
+  /// The label as a phrase that stands alone, e.g. "Karma cilt".
+  String get phrase => '$label cilt';
 }
 
 extension UndertoneLabel on Undertone {
