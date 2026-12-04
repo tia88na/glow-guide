@@ -52,6 +52,11 @@ class EyeCloseUp extends StatelessWidget {
   static bool showsFormerWing(EyelinerStyle? style, FaceProportion proportion) =>
       (style?.hasWing ?? false) && !proportion.isNeutral;
 
+  /// The top of [shape]'s brow, in the drawing's units: where a caption on
+  /// the picture has to end.
+  static double browTop(EyeShape shape) =>
+      _browPath(_Eye.of(shape).brow).getBounds().top;
+
   @override
   Widget build(BuildContext context) {
     final picture = SizedBox.expand(

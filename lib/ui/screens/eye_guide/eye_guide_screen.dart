@@ -64,6 +64,26 @@ class _EyeGuideScreenState extends State<EyeGuideScreen> {
   /// The page, for the strip behind the status bar.
   final _page = ScrollController();
 
+  /// The last [_Hero.growthFor] and what it was measured for, so a move of
+  /// a slider or of the cards does not measure every caption again.
+  (Object, double)? _growth;
+
+  double _heroGrowth(BuildContext context, double width) {
+    final key = (
+      width,
+      MediaQuery.paddingOf(context).top,
+      MediaQuery.textScalerOf(context),
+      MediaQuery.boldTextOf(context),
+      GlowStrings.of(context),
+      Theme.of(context).textTheme,
+    );
+    final last = _growth;
+    if (last != null && last.$1 == key) return last.$2;
+    final growth = _Hero.growthFor(context, width);
+    _growth = (key, growth);
+    return growth;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -146,8 +166,10 @@ class _EyeGuideScreenState extends State<EyeGuideScreen> {
         body: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
-            // As on the canvas: 300 high on a 390 wide phone.
-            final heroHeight = width * 300 / 390;
+            // As on the canvas, 300 high on a 390 wide phone; taller when
+            // large text needs the room for the caption over the brow.
+            final growth = _heroGrowth(context, width);
+            final heroHeight = width * 300 / 390 + growth;
             final statusBar = MediaQuery.paddingOf(context).top;
             // How far the page scrolls before the shape bar meets the
             // status bar.
@@ -172,6 +194,7 @@ class _EyeGuideScreenState extends State<EyeGuideScreen> {
                           shape: shape,
                           style: style,
                           proportion: proportion,
+                          viewport: _Hero.viewportFor(width, growth),
                         ),
                       ),
                       // The shape bar sits over the bottom of the eye.
@@ -264,17 +287,145 @@ double _cardWidth(double viewportWidth) =>
 double _cardStride(double viewportWidth) =>
     _cardWidth(viewportWidth) + _cardGap;
 
+/// A painter for [words] in [style] at [scaler], set as a Text here sets
+/// them: on the default text style, and bold when the phone asks for bold
+/// text.
+TextPainter _textPainter(
+  BuildContext context,
+  String words,
+  TextStyle? style,
+  TextScaler scaler, {
+  int? maxLines,
+}) {
+  var effective = DefaultTextStyle.of(context).style.merge(style);
+  if (MediaQuery.boldTextOf(context)) {
+    effective = effective.merge(const TextStyle(fontWeight: FontWeight.bold));
+  }
+  return TextPainter(
+    text: TextSpan(text: words, style: effective),
+    textDirection: Directionality.of(context),
+    textScaler: scaler,
+    maxLines: maxLines,
+    locale: Localizations.maybeLocaleOf(context),
+  );
+}
+
 /// The eye, under the status bar, with the title over its brow.
 class _Hero extends StatelessWidget {
   const _Hero({
     required this.shape,
     required this.style,
     required this.proportion,
+    required this.viewport,
   });
 
   final EyeShape shape;
   final EyelinerStyle style;
   final FaceProportion proportion;
+
+  /// The part of the drawing to show (see [viewportFor]).
+  final Rect viewport;
+
+  /// A caption on a picture: it grows with the text size only so far, so
+  /// it does not cover the eye.
+  static const _captionMaxScale = 1.5;
+
+  /// Between the status bar and the caption.
+  static const _captionTop = 11.0;
+
+  /// Between the caption and the screen's right side.
+  static const _captionEnd = 16.0;
+
+  /// Between the title and the line under it.
+  static const _titleGap = 3.0;
+
+  /// Before the former wing's key, beside the caption.
+  static const _keyGap = 12.0;
+
+  /// How far the key sits below the caption's top.
+  static const _keyDrop = 2.0;
+
+  /// Between the caption and the brow, at the least.
+  static const _browClearance = 8.0;
+
+  static TextStyle? _titleStyle(TextTheme text) =>
+      text.headlineMedium?.copyWith(
+        fontSize: 26,
+        height: 1.1,
+        letterSpacing: -0.26,
+      );
+
+  static TextStyle? _lineStyle(TextTheme text) => text.bodyMedium?.copyWith(
+        fontSize: 13,
+        height: 1.35,
+        fontWeight: FontWeight.w500,
+      );
+
+  /// The line under the title: "Badem göz · Kedi gözü".
+  static String _line(GlowStrings s, EyeShape shape, EyelinerStyle style) =>
+      '${shape.phrase(s)} · ${style.label(s)}';
+
+  /// How much taller than on the canvas the picture is on a screen [width]
+  /// wide, so that the caption ends above the brow: nothing with the usual
+  /// text size, more with large text on a narrow phone. Each shape's
+  /// longest caption, with room kept for the former wing's key, is set
+  /// against that shape's brow, so the page keeps its height while the
+  /// shape, the style or the sliders change.
+  static double growthFor(BuildContext context, double width) {
+    final s = GlowStrings.of(context);
+    final text = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: _captionMaxScale);
+    const canvas = EyeCloseUp.heroViewport;
+    final scale = width / canvas.width;
+    final top = MediaQuery.paddingOf(context).top + _captionTop;
+    final room = width - _pageInset - _captionEnd;
+    final key = _FormerWingKey.sizeFor(context, scaler);
+
+    final title = _textPainter(
+      context,
+      s.eyeGuide.title,
+      _titleStyle(text),
+      scaler,
+      maxLines: 1,
+    )..layout();
+    // Its FittedBox brings the title down to the room, on one line.
+    double titleHeight(double room) =>
+        title.height * math.min(1.0, room / title.width);
+
+    var growth = 0.0;
+    for (final shape in EyeShape.values) {
+      final brow = (EyeCloseUp.browTop(shape) - canvas.top) * scale;
+      for (final (:style, fit: _) in shape.rankedStyles) {
+        final beside = style.hasWing ? _keyGap + key.width : 0.0;
+        final line = _textPainter(
+          context,
+          _line(s, shape, style),
+          _lineStyle(text),
+          scaler,
+        )..layout(maxWidth: room - beside);
+        var caption = titleHeight(room - beside) + _titleGap + line.height;
+        if (style.hasWing) caption = math.max(caption, _keyDrop + key.height);
+        line.dispose();
+        growth = math.max(growth, top + caption + _browClearance - brow);
+      }
+    }
+    title.dispose();
+    return growth;
+  }
+
+  /// The part of the drawing the picture shows on a screen [width] wide
+  /// when it is [growth] taller than on the canvas: at the same scale,
+  /// reaching higher above the brow.
+  static Rect viewportFor(double width, double growth) {
+    const canvas = EyeCloseUp.heroViewport;
+    return Rect.fromLTRB(
+      canvas.left,
+      canvas.top - growth * canvas.width / width,
+      canvas.right,
+      canvas.bottom,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -297,6 +448,7 @@ class _Hero extends StatelessWidget {
                 shape: shape,
                 style: style,
                 proportion: proportion,
+                viewport: viewport,
                 showPins: true,
                 semanticLabel: s.eyeGuide
                     .eyePicture(shape, style, formerWing: formerWing),
@@ -304,12 +456,11 @@ class _Hero extends StatelessWidget {
             ),
             Positioned(
               left: _pageInset,
-              top: MediaQuery.paddingOf(context).top + 11,
-              right: 16,
-              // A caption on a picture: it grows with the text size only
-              // so far, so it does not cover the eye.
+              top: MediaQuery.paddingOf(context).top + _captionTop,
+              right: _captionEnd,
+              // Laid out as growthFor measures it.
               child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.5,
+                maxScaleFactor: _captionMaxScale,
                 child: Semantics(
                   sortKey: const OrdinalSortKey(0),
                   child: Row(
@@ -327,30 +478,22 @@ class _Hero extends StatelessWidget {
                                 child: Text(
                                   s.eyeGuide.title,
                                   maxLines: 1,
-                                  style: text.headlineMedium?.copyWith(
-                                    fontSize: 26,
-                                    height: 1.1,
-                                    letterSpacing: -0.26,
-                                  ),
+                                  style: _titleStyle(text),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 3),
+                            const SizedBox(height: _titleGap),
                             Text(
-                              '${shape.phrase(s)} · ${style.label(s)}',
-                              style: text.bodyMedium?.copyWith(
-                                fontSize: 13,
-                                height: 1.35,
-                                fontWeight: FontWeight.w500,
-                              ),
+                              _line(s, shape, style),
+                              style: _lineStyle(text),
                             ),
                           ],
                         ),
                       ),
                       if (formerWing) ...[
-                        const SizedBox(width: 12),
+                        const SizedBox(width: _keyGap),
                         const Padding(
-                          padding: EdgeInsets.only(top: 2),
+                          padding: EdgeInsets.only(top: _keyDrop),
                           child: _FormerWingKey(),
                         ),
                       ],
@@ -370,16 +513,43 @@ class _Hero extends StatelessWidget {
 class _FormerWingKey extends StatelessWidget {
   const _FormerWingKey();
 
+  static const _padding = EdgeInsets.fromLTRB(10, 4, 11, 4);
+  static const _minHeight = 30.0;
+  static const _dash = 4.0;
+  static const _dashGap = 2.0;
+
+  /// Between the dashes and the words.
+  static const _wordsGap = 7.0;
+
+  static TextStyle? _wordsStyle(BuildContext context) =>
+      Theme.of(context).textTheme.labelMedium?.copyWith(
+            fontSize: 12,
+            height: 1.3,
+            fontWeight: FontWeight.w600,
+            color: GlowColors.ink,
+          );
+
+  /// The key's size with its words at [scaler], as build lays it out.
+  static Size sizeFor(BuildContext context, TextScaler scaler) {
+    final words = _textPainter(
+      context,
+      GlowStrings.of(context).eyeGuide.formerWing,
+      _wordsStyle(context),
+      scaler,
+      maxLines: 1,
+    )..layout();
+    final size = Size(
+      _padding.horizontal + 3 * _dash + 2 * _dashGap + _wordsGap + words.width,
+      math.max(_minHeight, _padding.vertical + words.height),
+    );
+    words.dispose();
+    return size;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
-          fontSize: 12,
-          height: 1.3,
-          fontWeight: FontWeight.w600,
-          color: GlowColors.ink,
-        );
     const dash = SizedBox(
-      width: 4,
+      width: _dash,
       height: 2,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -392,8 +562,8 @@ class _FormerWingKey extends StatelessWidget {
     // The picture's label already says what the dashes show.
     return ExcludeSemantics(
       child: Container(
-        constraints: const BoxConstraints(minHeight: 30),
-        padding: const EdgeInsets.fromLTRB(10, 4, 11, 4),
+        constraints: const BoxConstraints(minHeight: _minHeight),
+        padding: _padding,
         decoration: const ShapeDecoration(
           color: Color(0xE6FFFFFF),
           shape: StadiumBorder(),
@@ -402,12 +572,15 @@ class _FormerWingKey extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             dash,
-            const SizedBox(width: 2),
+            const SizedBox(width: _dashGap),
             dash,
-            const SizedBox(width: 2),
+            const SizedBox(width: _dashGap),
             dash,
-            const SizedBox(width: 7),
-            Text(GlowStrings.of(context).eyeGuide.formerWing, style: style),
+            const SizedBox(width: _wordsGap),
+            Text(
+              GlowStrings.of(context).eyeGuide.formerWing,
+              style: _wordsStyle(context),
+            ),
           ],
         ),
       ),
