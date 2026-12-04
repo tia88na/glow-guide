@@ -13,6 +13,7 @@ import '../data/mock_data.dart';
 import '../data/product_list.dart';
 import '../l10n/glow_strings.dart';
 import '../screens/eye_guide/eye_guide_screen.dart';
+import '../screens/face_builder/face_builder_screen.dart';
 import '../screens/face_scan/face_scan_screen.dart';
 import '../screens/finish/look_finish_screen.dart';
 import '../screens/home/home_screen.dart';
@@ -125,6 +126,15 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
           'Oval, traits as found, low light',
         ),
         () => Navigator.of(context).push(_scanRoute()),
+      ),
+      (
+        t('Yüzünü kur', 'Build your face'),
+        t(
+          'Kendim seçeyim: dört özelliği elle seç',
+          'Pick it myself: the four traits by hand',
+        ),
+        () => Navigator.of(context)
+            .push(_builderRoute(const FaceScanProgress())),
       ),
       (
         t('Görünüm bitti: yüzünde', 'Look finished: on the face'),
@@ -313,28 +323,41 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
 
   /// The first screen, as on a fresh install or after "Tüm verilerimi
   /// sil": "Kamerayı aç" runs the sample scan, "Kamerasız devam et" opens
-  /// the scan result to pick the traits by hand.
+  /// "Yüzünü kur" to pick the traits by hand.
   void _openWelcome() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (routeContext) => WelcomeScreen(
           onOpenCamera: () => Navigator.of(routeContext).push(_scanRoute()),
           onContinueWithoutCamera: () => Navigator.of(routeContext)
-              .push(_resultRoute(mockFaceProfile)),
+              .push(_builderRoute(const FaceScanProgress())),
         ),
       ),
     );
   }
 
   /// The face scan on sample progress; the scan result in its place once
-  /// it has every trait, or at "Kendim seçeyim".
+  /// it has every trait, or at "Kendim seçeyim", "Yüzünü kur" with the
+  /// traits found so far.
   Route<void> _scanRoute() {
     return MaterialPageRoute<void>(
       builder: (routeContext) => _SampleScan(
         onDone: (profile) => Navigator.of(routeContext)
             .pushReplacement(_resultRoute(profile)),
-        onPickMyself: () => Navigator.of(routeContext)
-            .pushReplacement(_resultRoute(mockFaceProfile)),
+        onPickMyself: (found) => Navigator.of(routeContext)
+            .pushReplacement(_builderRoute(found)),
+      ),
+    );
+  }
+
+  /// "Yüzünü kur" with the traits in [found] picked: "Bitti" shows the
+  /// scan result for the traits picked, in its place, as on the canvas.
+  Route<void> _builderRoute(FaceScanProgress found) {
+    return MaterialPageRoute<void>(
+      builder: (routeContext) => FaceBuilderScreen(
+        found: found,
+        onDone: (profile) => Navigator.of(routeContext)
+            .pushReplacement(_resultRoute(profile)),
       ),
     );
   }
@@ -533,7 +556,9 @@ class _SampleScan extends StatefulWidget {
   const _SampleScan({required this.onDone, required this.onPickMyself});
 
   final ValueChanged<FaceProfile> onDone;
-  final VoidCallback onPickMyself;
+
+  /// "Kendim seçeyim", with what the scan has found so far.
+  final ValueChanged<FaceScanProgress> onPickMyself;
 
   @override
   State<_SampleScan> createState() => _SampleScanState();
@@ -632,7 +657,7 @@ class _SampleScanState extends State<_SampleScan> {
       progress: _stages[_stage].$1,
       onPickMyself: () {
         _timer?.cancel();
-        widget.onPickMyself();
+        widget.onPickMyself(_stages[_stage].$1);
       },
     );
   }

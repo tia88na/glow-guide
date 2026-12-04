@@ -9,6 +9,8 @@ import '../../models/look.dart';
 import '../l10n/glow_strings.dart';
 import '../theme/glow_colors.dart';
 import 'dashed_path.dart';
+import 'eye_close_up.dart';
+import 'face_outline.dart';
 import 'svg_path.dart';
 
 /// A drawn face that stands in for the camera picture until the camera is
@@ -18,6 +20,11 @@ import 'svg_path.dart';
 /// face centred on x = 195, the chin at y = 402. [viewport] picks the part
 /// to show; it is scaled to cover the widget and the longer side is
 /// cropped, as a photo would be.
+///
+/// Given a face's traits, the drawing takes them on: the outline of
+/// [faceShape], eyes of [eyeShape], the shine or dryness of [skinType], and
+/// skin a little warmer or cooler for [undertone]. Without them it is the
+/// drawing of the canvas.
 class MannequinFace extends StatelessWidget {
   const MannequinFace({
     super.key,
@@ -29,11 +36,21 @@ class MannequinFace extends StatelessWidget {
     this.zones = const [],
     this.zoneStyle = FaceZoneStyle.chart,
     this.zonePulse,
+    this.faceShape,
+    this.eyeShape,
+    this.skinType,
+    this.undertone,
+    this.earrings = false,
     this.semanticLabel,
   });
 
   /// Head and shoulders, as on the scan result screen.
   static const defaultViewport = Rect.fromLTWH(-25, 64, 440, 350);
+
+  /// The bottom of the left hoop on a face of [faceShape], in the drawing's
+  /// units: where a note about the earrings points.
+  static Offset leftHoopBottom(FaceShape? faceShape) =>
+      Offset(195 - _earOffsetFor(faceShape), 299);
 
   /// Draws the matched face points, the jaw line and the frame corners.
   final bool showScan;
@@ -61,6 +78,23 @@ class MannequinFace extends StatelessWidget {
   /// still.
   final Animation<double>? zonePulse;
 
+  /// The outline of the face; null keeps the drawing's own, close to oval.
+  final FaceShape? faceShape;
+
+  /// The shape of the eyes; null keeps the drawing's own.
+  final EyeShape? eyeShape;
+
+  /// Shine on the T-zone of a combination skin and also on the cheeks of
+  /// an oily one, a few fine flakes on a dry one; null or normal, neither.
+  final SkinType? skinType;
+
+  /// Skin a little warmer or cooler; null or neutral keeps the drawing's.
+  final Undertone? undertone;
+
+  /// Hoops in the ears in the metal that suits [undertone]: gold for warm,
+  /// silver for cool, one of each for neutral. Needs an undertone.
+  final bool earrings;
+
   /// What a screen reader says in place of the default description.
   final String? semanticLabel;
 
@@ -81,6 +115,11 @@ class MannequinFace extends StatelessWidget {
             zones: zones,
             zoneStyle: zoneStyle,
             zonePulse: zonePulse,
+            faceShape: faceShape,
+            eyeShape: eyeShape,
+            skinType: skinType,
+            undertone: undertone,
+            earrings: earrings,
           ),
         ),
       ),
@@ -222,6 +261,11 @@ class _MannequinPainter extends CustomPainter {
     required this.zones,
     required this.zoneStyle,
     required this.zonePulse,
+    required this.faceShape,
+    required this.eyeShape,
+    required this.skinType,
+    required this.undertone,
+    required this.earrings,
   }) : super(repaint: zonePulse);
 
   final bool showScan;
@@ -232,6 +276,17 @@ class _MannequinPainter extends CustomPainter {
   final List<ZoneId> zones;
   final FaceZoneStyle zoneStyle;
   final Animation<double>? zonePulse;
+  final FaceShape? faceShape;
+  final EyeShape? eyeShape;
+  final SkinType? skinType;
+  final Undertone? undertone;
+  final bool earrings;
+
+  Path get _facePath {
+    final shape = faceShape;
+    return shape == null ? _face : FaceOutline.of(shape);
+  }
+
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -263,6 +318,7 @@ class _MannequinPainter extends CustomPainter {
   /// the room runs on and the clothes run out of view.
   void _paintPortrait(Canvas canvas, Rect shown) {
     final backdropColor = this.backdropColor;
+    final skin = _skinOf(undertone);
     final garment = Paint()..color = const Color(0xFFCDB8AA);
     canvas
       ..drawRect(
@@ -286,41 +342,68 @@ class _MannequinPainter extends CustomPainter {
           ..shader = ui.Gradient.linear(
             const Offset(0, 356),
             const Offset(0, 455.5),
-            const [Color(0xFFCF9F86), Color(0xFFE4BBA3)],
+            skin.neck,
             const [0, 0.4],
           ),
       );
 
-    final ear = Paint()..color = const Color(0xFFE0B49B);
+    final face = _facePath;
+    final earOffset = _earOffsetFor(faceShape);
+    final skinPaint = Paint()
+      ..shader = _ellipticalGradient(
+        center: const Offset(195, 231.6),
+        radiusX: 122.9,
+        radiusY: 176.1,
+        colors: skin.face,
+        stops: const [0, 0.68, 1],
+      );
+    // The hoops hang from the lobes, behind the ears; the studs that hold
+    // them are on the lobes, in front.
+    final metals = _earringMetals;
+    if (metals != null) _paintHoops(canvas, metals, earOffset);
+    final ear = Paint()..color = skin.ear;
     canvas
-      ..drawOval(_oval(97, 258, 11, 23), ear)
-      ..drawOval(_oval(293, 258, 11, 23), ear)
-      ..drawPath(
-        _face,
-        Paint()
-          ..shader = _ellipticalGradient(
-            center: const Offset(195, 231.6),
-            radiusX: 122.9,
-            radiusY: 176.1,
-            colors: const [
-              Color(0xFFF4D9C7),
-              Color(0xFFEBC5AE),
-              Color(0xFFDDB298),
-            ],
-            stops: const [0, 0.68, 1],
-          ),
-      )
-      ..drawPath(_fringe, Paint()..color = _hairColor);
+      ..drawOval(_oval(195 - earOffset, 258, 11, 23), ear)
+      ..drawOval(_oval(195 + earOffset, 258, 11, 23), ear);
+    if (metals != null) _paintStuds(canvas, metals, earOffset);
+    canvas.drawPath(face, skinPaint);
+    final shape = faceShape;
+    final hair = Paint()..color = _hairColor;
+    if (shape == null) {
+      canvas.drawPath(_fringe, hair);
+    } else {
+      // The fringe widens with a wider face. A wide forehead would still
+      // show at its top corners, past the fringe's edge: there the hair
+      // runs over the face, its edge included.
+      final widen = _scaleXAbout(
+        195,
+        math.max(
+          1,
+          FaceOutline.halfWidth(shape, 180) /
+              FaceOutline.halfWidth(FaceShape.oval, 180),
+        ),
+      );
+      // The hair over the face reaches a little under the fringe, so no
+      // seam shows where the two meet.
+      canvas
+        ..save()
+        ..clipPath(_aboveFringe.transform(widen).shift(const Offset(0, 3)))
+        ..drawPath(face, hair)
+        ..drawPath(face, _stroke(_hairColor, 2))
+        ..restore()
+        ..drawPath(_fringe.transform(widen), hair);
+    }
 
     // Cheeks and lids, each layer on both sides of the face, before the
     // brows and eyes so those stay crisp on top. Kept inside the face, so
     // bronzer on the outer cheek does not spill onto the ears and hair.
     canvas
       ..save()
-      ..clipPath(_face);
+      ..clipPath(face);
     _paintPair(canvas, const Color(0xFFB07A5F), makeup.bronzer, 122, 280, 22, 30);
     _paintPair(canvas, const Color(0xFFE59C8B), makeup.blush, 140, 298, 28, 15);
     _paintPair(canvas, _white, makeup.highlight, 150, 276, 15, 6);
+    _paintSkinType(canvas);
     _paintPair(canvas, makeup.smokeOuter, 1, 150, 230, 34, 20);
     _paintPair(canvas, makeup.smokeInner, 1, 155, 234, 30, 16);
     _paintPair(canvas, makeup.lidWash, 1, 155, 232, 25, 11);
@@ -337,22 +420,29 @@ class _MannequinPainter extends CustomPainter {
       ..drawPath(_browLeft, brow)
       ..drawPath(_browRight, brow);
 
-    _paintEye(
-      canvas,
-      _eyeLeft,
-      iris: const Offset(156, 239),
-      lash: _lashLeft,
-      crease: _creaseLeft,
-      mirrored: false,
-    );
-    _paintEye(
-      canvas,
-      _eyeRight,
-      iris: const Offset(234, 239),
-      lash: _lashRight,
-      crease: _creaseRight,
-      mirrored: true,
-    );
+    final eyeShape = this.eyeShape;
+    if (eyeShape == null) {
+      _paintEye(
+        canvas,
+        _eyeLeft,
+        iris: const Offset(156, 239),
+        lash: _lashLeft,
+        crease: _creaseLeft,
+        mirrored: false,
+      );
+      _paintEye(
+        canvas,
+        _eyeRight,
+        iris: const Offset(234, 239),
+        lash: _lashRight,
+        crease: _creaseRight,
+        mirrored: true,
+      );
+    } else {
+      for (final left in const [true, false]) {
+        _paintShapedEye(canvas, _ShapedEye(eyeShape, left: left), skinPaint);
+      }
+    }
 
     canvas
       ..drawPath(
@@ -383,7 +473,172 @@ class _MannequinPainter extends CustomPainter {
         ),
       );
     }
-    _paintZoneEdges(canvas);
+    _paintZoneEdges(canvas, face);
+  }
+
+  /// The gold and silver of the left and right hoops; null without
+  /// earrings.
+  (List<Color>, List<Color>)? get _earringMetals {
+    if (!earrings) return null;
+    return switch (undertone) {
+      null => null,
+      Undertone.warm => (_gold, _gold),
+      Undertone.cool => (_silver, _silver),
+      Undertone.neutral => (_gold, _silver),
+    };
+  }
+
+  void _paintHoops(
+    Canvas canvas,
+    (List<Color>, List<Color>) metals,
+    double earOffset,
+  ) {
+    final (left, right) = metals;
+    for (final (x, metal) in [
+      (195 - earOffset, left),
+      (195 + earOffset, right),
+    ]) {
+      final centre = Offset(x, 290);
+      final box = Rect.fromCircle(center: centre, radius: 10.6);
+      canvas.drawCircle(
+        centre,
+        9,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.2
+          ..shader = ui.Gradient.linear(
+            box.topLeft,
+            box.bottomRight,
+            metal,
+            const [0, 0.5, 1],
+          ),
+      );
+    }
+  }
+
+  void _paintStuds(
+    Canvas canvas,
+    (List<Color>, List<Color>) metals,
+    double earOffset,
+  ) {
+    final (left, right) = metals;
+    for (final (x, metal) in [
+      (195 - earOffset, left),
+      (195 + earOffset, right),
+    ]) {
+      final centre = Offset(x, 279.5);
+      final box = Rect.fromCircle(center: centre, radius: 2.4);
+      canvas.drawCircle(
+        centre,
+        2.4,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            box.topLeft,
+            box.bottomRight,
+            metal,
+            const [0, 0.5, 1],
+          ),
+      );
+    }
+  }
+
+  /// The shine of an oily or combination skin, soft white over the T-zone
+  /// (and the cheeks), or the fine flakes of a dry one. Drawn inside the
+  /// face.
+  void _paintSkinType(Canvas canvas) {
+    switch (skinType) {
+      case null || SkinType.normal:
+        return;
+      case SkinType.dry:
+        final flake = _stroke(
+          const Color(0xFFA8735F).withValues(alpha: 0.38),
+          1.2,
+          cap: StrokeCap.round,
+        );
+        for (final (from, to) in _flakes) {
+          canvas.drawLine(from, to, flake);
+        }
+      case SkinType.oily || SkinType.combination:
+        final shine = Paint()
+          ..color = _white.withValues(alpha: 0.5)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5);
+        canvas
+          ..drawOval(_oval(195, 172, 24, 8), shine)
+          ..drawOval(_oval(195, 288, 5, 19), shine)
+          ..drawOval(_oval(196, 307, 7, 4.5), shine)
+          ..drawOval(_oval(195, 385, 11, 5), shine);
+        if (skinType == SkinType.oily) {
+          canvas
+            ..drawPath(_ellipse(141, 286, 17, 9, degrees: -14), shine)
+            ..drawPath(_ellipse(249, 286, 17, 9, degrees: 14), shine);
+        }
+    }
+  }
+
+  /// An eye of [eyeShape], as the eye close-up draws it, made small: the
+  /// white, the iris, the lash line, and the crease or the fold of skin
+  /// over a hooded lid. [skin] paints the fold, so it matches the face.
+  void _paintShapedEye(Canvas canvas, _ShapedEye eye, Paint skin) {
+    const liner = Color(0xFF2C201D);
+    final outline = eye.outline;
+    final iris = eye.iris;
+    final r = eye.irisRadius;
+    canvas
+      ..drawPath(outline, Paint()..color = const Color(0xFFFBF6F2))
+      ..save()
+      ..clipPath(outline)
+      ..drawCircle(iris, r, Paint()..color = const Color(0xFF6E4B3B))
+      ..drawCircle(iris, r * 0.44, Paint()..color = const Color(0xFF2A1D19))
+      // The light catches both eyes on the same side.
+      ..drawCircle(
+        iris + Offset(r * 0.33, -r * 0.35),
+        r * 0.2,
+        Paint()..color = _white,
+      )
+      ..restore()
+      ..drawPath(
+        eye.lashLine,
+        _stroke(liner, makeup.lashWidth, cap: StrokeCap.round),
+      );
+
+    // A wing starts at the outer corner, as on the drawing's own eyes;
+    // given for the left eye.
+    final wing = switch (makeup.wing) {
+      EyelinerWing.none => null,
+      EyelinerWing.kitten => (const Offset(-1, -1), const Offset(-10, -6), 2.4),
+      EyelinerWing.smudged =>
+        (const Offset(-1, -1), const Offset(-11, -5), 3.0),
+      EyelinerWing.cat => (const Offset(1, -1), const Offset(-11, -8), 2.6),
+    };
+    if (wing != null) {
+      final (start, end, width) = wing;
+      final corner = eye.outerCorner;
+      Offset side(Offset offset) =>
+          corner + (eye.left ? offset : Offset(-offset.dx, offset.dy));
+      canvas.drawLine(
+        side(start),
+        side(end),
+        _stroke(liner, width, cap: StrokeCap.round),
+      );
+    }
+
+    final fold = eye.fold;
+    if (fold != null) {
+      canvas
+        ..drawPath(eye.hood, skin)
+        ..drawPath(
+          fold,
+          _stroke(const Color(0xFFB9846F).withValues(alpha: 0.85), 1.4),
+        );
+    } else if (makeup.crease) {
+      final crease = eye.crease;
+      if (crease != null) {
+        canvas.drawPath(
+          crease,
+          _stroke(const Color(0xFFC99A85).withValues(alpha: 0.7), 1.3),
+        );
+      }
+    }
   }
 
   /// The tint of each zone; drawn inside the face, before the brows, eyes
@@ -405,12 +660,12 @@ class _MannequinPainter extends CustomPainter {
 
   /// The dashed edge of each zone, over everything, kept inside the face;
   /// as guides, also the jaw line and face points they follow.
-  void _paintZoneEdges(Canvas canvas) {
+  void _paintZoneEdges(Canvas canvas, Path face) {
     if (zones.isEmpty) return;
     final guide = zoneStyle == FaceZoneStyle.guide;
     canvas
       ..save()
-      ..clipPath(_face);
+      ..clipPath(face);
     if (guide) {
       final halo = _stroke(_white.withValues(alpha: 0.8), 4);
       for (final zone in zones.toSet()) {
@@ -534,8 +789,162 @@ class _MannequinPainter extends CustomPainter {
       oldDelegate.backdropColor != backdropColor ||
       !listEquals(oldDelegate.zones, zones) ||
       oldDelegate.zoneStyle != zoneStyle ||
-      oldDelegate.zonePulse != zonePulse;
+      oldDelegate.zonePulse != zonePulse ||
+      oldDelegate.faceShape != faceShape ||
+      oldDelegate.eyeShape != eyeShape ||
+      oldDelegate.skinType != skinType ||
+      oldDelegate.undertone != undertone ||
+      oldDelegate.earrings != earrings;
 }
+
+/// How far each ear is from the middle of a face of [shape]: just inside
+/// its edge.
+double _earOffsetFor(FaceShape? shape) =>
+    shape == null ? 98 : FaceOutline.halfWidth(shape, 258) - 1;
+
+/// An eye of a shape from the eye close-up ([EyeShapeLines]) placed on the
+/// drawing: its inner corner by the drawing's own, its size matched to
+/// theirs. The close-up draws the right eye of the picture, inner corner on
+/// the left; the left eye is its mirror image.
+class _ShapedEye {
+  _ShapedEye(EyeShape shape, {required this.left})
+      : _lines = EyeShapeLines.of(shape);
+
+  final EyeShapeLines _lines;
+
+  /// The eye on the left of the drawing.
+  final bool left;
+
+  // The close-up's eye is about 144 wide and 42 high; the drawing's own is
+  // 46 by 20.
+  static const _scaleX = 46 / 144;
+  static const _scaleY = 0.46;
+
+  Offset _place(Offset point) {
+    final x = 212 + (point.dx - 48) * _scaleX;
+    final y = 241 + (point.dy - 86) * _scaleY;
+    return Offset(left ? _mirrorX - x : x, y);
+  }
+
+  (Offset, Offset, Offset, Offset) _placeCubic(
+    (Offset, Offset, Offset, Offset) cubic,
+  ) {
+    final (a, b, c, d) = cubic;
+    return (_place(a), _place(b), _place(c), _place(d));
+  }
+
+  Path get outline => _lines.outline.transform(_matrix);
+
+  Float64List get _matrix {
+    final origin = _place(Offset.zero);
+    final sx = left ? -_scaleX : _scaleX;
+    return Float64List.fromList([
+      sx, 0, 0, 0, //
+      0, _scaleY, 0, 0, //
+      0, 0, 1, 0, //
+      origin.dx, origin.dy, 0, 1,
+    ]);
+  }
+
+  Offset get iris => _place(_lines.iris);
+
+  /// The close-up's iris is 24 across where the drawing's is 8.6.
+  double get irisRadius => _lines.irisRadius * 8.6 / 24;
+
+  Offset get outerCorner => _place(_lines.upperLid.$4);
+
+  /// The upper lid drawn a little past both corners and a little higher,
+  /// as the drawing's own lash line runs: 3 past each corner and 2.5
+  /// higher in the middle, in the drawing's units.
+  Path get lashLine {
+    final (a, b, c, d) = _lines.upperLid;
+    const lift = Offset(0, -5.4);
+    return _cubic(
+      _placeCubic((
+        a + const Offset(-9.4, -2.2),
+        b + lift,
+        c + lift,
+        d + const Offset(9.4, 2.2),
+      )),
+    );
+  }
+
+  Path? get crease {
+    final crease = _lines.crease;
+    return crease == null ? null : _cubic(_placeCubic(crease));
+  }
+
+  Path? get fold {
+    final fold = _lines.fold;
+    return fold == null ? null : _cubic(_placeCubic(fold));
+  }
+
+  /// The skin above a hooded lid's fold.
+  Path get hood {
+    final (a, b, c, d) = _placeCubic(_lines.fold!);
+    const up = Offset(0, -7);
+    const upMore = Offset(0, -9);
+    return Path()
+      ..moveTo(a.dx, a.dy)
+      ..cubicTo(b.dx, b.dy, c.dx, c.dy, d.dx, d.dy)
+      ..lineTo((d + up).dx, (d + up).dy)
+      ..cubicTo(
+        (c + upMore).dx,
+        (c + upMore).dy,
+        (b + upMore).dx,
+        (b + upMore).dy,
+        (a + up).dx,
+        (a + up).dy,
+      )
+      ..close();
+  }
+
+  static Path _cubic((Offset, Offset, Offset, Offset) cubic) {
+    final (a, b, c, d) = cubic;
+    return Path()
+      ..moveTo(a.dx, a.dy)
+      ..cubicTo(b.dx, b.dy, c.dx, c.dy, d.dx, d.dy);
+  }
+}
+
+/// The colours of the skin: the face from its middle to its edge, the neck
+/// from under the chin down, and the ears.
+typedef _Skin = ({List<Color> face, List<Color> neck, Color ear});
+
+_Skin _skinOf(Undertone? undertone) => switch (undertone) {
+      Undertone.warm => _warmSkin,
+      Undertone.cool => _coolSkin,
+      null || Undertone.neutral => _baseSkin,
+    };
+
+const _baseSkin = (
+  face: [Color(0xFFF4D9C7), Color(0xFFEBC5AE), Color(0xFFDDB298)],
+  neck: [Color(0xFFCF9F86), Color(0xFFE4BBA3)],
+  ear: Color(0xFFE0B49B),
+);
+const _warmSkin = (
+  face: [Color(0xFFF6D9BC), Color(0xFFEDC39E), Color(0xFFDEAD84)],
+  neck: [Color(0xFFCD9A76), Color(0xFFE2B693)],
+  ear: Color(0xFFE2B08C),
+);
+const _coolSkin = (
+  face: [Color(0xFFF5D8D1), Color(0xFFEAC2BB), Color(0xFFD9AAA4)],
+  neck: [Color(0xFFCA9992), Color(0xFFDFB5AF)],
+  ear: Color(0xFFDEB0A9),
+);
+
+const _gold = [Color(0xFFF0D98E), Color(0xFFC99A36), Color(0xFF9E7425)];
+const _silver = [Color(0xFFF4F6F8), Color(0xFFAEB6C0), Color(0xFF7E8894)];
+
+/// The flakes on a dry skin: on both cheeks and the forehead.
+const _flakes = [
+  (Offset(126, 284), Offset(138, 290)),
+  (Offset(138, 304), Offset(152, 300)),
+  (Offset(244, 282), Offset(232, 288)),
+  (Offset(250, 302), Offset(236, 298)),
+  (Offset(176, 170), Offset(190, 174)),
+  (Offset(200, 160), Offset(214, 156)),
+];
 
 Paint _stroke(Color color, double width, {StrokeCap cap = StrokeCap.butt}) {
   return Paint()
@@ -626,6 +1035,11 @@ final _face = svgPath(
 final _fringe = svgPath(
   'M195 96C146 96 106 128 98 196C116 160 152 142 186 140'
   'C214 138 256 150 292 196C284 128 244 96 195 96Z',
+);
+/// Everything above the fringe's top edge and above its two ends.
+final _aboveFringe = svgPath(
+  'M-200 -200L-200 196L98 196C106 128 146 96 195 96'
+  'C244 96 284 128 292 196L590 196L590 -200Z',
 );
 final _browLeft = svgPath('M126 213C142 201 166 198 182 205');
 final _browRight = svgPath('M264 213C248 201 224 198 208 205');
@@ -760,6 +1174,14 @@ Path _mirrored(Path path) => path.transform(Float64List.fromList([
       0, 0, 1, 0, //
       _mirrorX, 0, 0, 1,
     ]));
+
+/// Scales the width by [factor] about the line x = [cx].
+Float64List _scaleXAbout(double cx, double factor) => Float64List.fromList([
+      factor, 0, 0, 0, //
+      0, 1, 0, 0, //
+      0, 0, 1, 0, //
+      cx * (1 - factor), 0, 0, 1,
+    ]);
 
 /// Scales by [factor] about ([cx], [cy]).
 Float64List _scaleAbout(double cx, double cy, double factor) =>

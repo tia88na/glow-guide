@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/look.dart';
 import 'eye_guide_strings.dart';
+import 'face_builder_strings.dart';
 import 'finish_strings.dart';
 import 'home_strings.dart';
 import 'looks_strings.dart';
@@ -117,6 +118,7 @@ abstract class GlowStrings {
   SettingsStrings get settings;
   WelcomeStrings get welcome;
   ScanningStrings get scanning;
+  FaceBuilderStrings get faceBuilder;
   FinishStrings get finish;
   PrivacyStrings get privacy;
 
@@ -268,6 +270,8 @@ class GlowStringsTr extends GlowStrings {
   WelcomeStrings get welcome => const WelcomeStringsTr();
   @override
   ScanningStrings get scanning => const ScanningStringsTr();
+  @override
+  FaceBuilderStrings get faceBuilder => const FaceBuilderStringsTr();
   @override
   FinishStrings get finish => const FinishStringsTr();
   @override
@@ -530,6 +534,8 @@ class GlowStringsEn extends GlowStrings {
   WelcomeStrings get welcome => const WelcomeStringsEn();
   @override
   ScanningStrings get scanning => const ScanningStringsEn();
+  @override
+  FaceBuilderStrings get faceBuilder => const FaceBuilderStringsEn();
   @override
   FinishStrings get finish => const FinishStringsEn();
   @override

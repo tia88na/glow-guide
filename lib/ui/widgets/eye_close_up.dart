@@ -106,6 +106,32 @@ class EyeShapeGlyph extends StatelessWidget {
   }
 }
 
+/// The lines of an eye shape, so it can be drawn elsewhere at another size,
+/// as on the mannequin. In the units of [EyeCloseUp]'s drawing: the eye
+/// about 150 wide, its inner corner on the left. Each curve is a cubic
+/// Bézier: its start, two control points and end.
+@immutable
+class EyeShapeLines {
+  EyeShapeLines.of(EyeShape shape) : _eye = _Eye.of(shape);
+
+  final _Eye _eye;
+
+  /// The opening of the eye, between the lids.
+  Path get outline => _eye.outline;
+
+  /// The upper lid, from the inner corner to the outer one: the lash line.
+  (Offset, Offset, Offset, Offset) get upperLid => _eye.upper;
+
+  /// The lid crease; null on a lid without one.
+  (Offset, Offset, Offset, Offset)? get crease => _eye.crease;
+
+  /// The edge of the skin that covers a hooded lid; null on other lids.
+  (Offset, Offset, Offset, Offset)? get fold => _eye.fold;
+
+  Offset get iris => _eye.iris;
+  double get irisRadius => _eye.irisRadius;
+}
+
 const _white = Color(0xFFFFFFFF);
 
 /// Ink of the eyeliner.
