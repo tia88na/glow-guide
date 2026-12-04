@@ -23,6 +23,7 @@ class SettingsScreen extends StatelessWidget {
     this.onOpenProfile,
     this.onRescan,
     this.onOpenLanguage,
+    this.onOpenData,
     this.appVersion,
   });
 
@@ -40,6 +41,10 @@ class SettingsScreen extends StatelessWidget {
   /// The language row.
   final VoidCallback? onOpenLanguage;
 
+  /// The "Verilerin" row under "Hakkında"; without it there is no such
+  /// row.
+  final VoidCallback? onOpenData;
+
   /// The version under "Hakkında"; without one there is no such section.
   final String? appVersion;
 
@@ -48,6 +53,7 @@ class SettingsScreen extends StatelessWidget {
     final s = GlowStrings.of(context);
     final text = Theme.of(context).textTheme;
     final appVersion = this.appVersion;
+    final onOpenData = this.onOpenData;
 
     // The app is in the picked language, or in the phone's when none is
     // picked: either way the one these strings are in.
@@ -116,21 +122,31 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (appVersion != null) ...[
+                if (onOpenData != null || appVersion != null) ...[
                   SettingsSectionLabel(s.settings.about),
                   SettingsCard(
                     children: [
-                      SettingsRow(
-                        leading: const SettingsTile.icon(GlowIconShape.info),
-                        title: s.settings.version,
-                        trailing: Text(
-                          appVersion,
-                          style: text.bodyLarge?.copyWith(
-                            height: 1.3,
-                            color: GlowColors.inkFaint,
+                      if (onOpenData != null)
+                        SettingsRow(
+                          leading:
+                              const SettingsTile.icon(GlowIconShape.shield),
+                          title: s.privacy.dataRow,
+                          subtitle: s.privacy.dataRowHint,
+                          trailing: const SettingsChevron(),
+                          onTap: onOpenData,
+                        ),
+                      if (appVersion != null)
+                        SettingsRow(
+                          leading: const SettingsTile.icon(GlowIconShape.info),
+                          title: s.settings.version,
+                          trailing: Text(
+                            appVersion,
+                            style: text.bodyLarge?.copyWith(
+                              height: 1.3,
+                              color: GlowColors.inkFaint,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ],

@@ -44,6 +44,17 @@ abstract final class GlowColors {
   /// for small text (4.3:1).
   static const successText = Color(0xFF23704A);
 
+  /// Pale green behind a [successText] tick in a circle: a step done, or
+  /// something the app never keeps.
+  static const successTint = Color(0xFFE3F1E8);
+
+  /// Buttons and words that delete (6.8:1 on white, and for white text on
+  /// it).
+  static const danger = Color(0xFFA3352B);
+
+  /// Behind the bin on a delete sheet.
+  static const dangerTint = Color(0xFFF7E1DC);
+
   /// Face landmarks drawn on a light picture.
   static const scanGreen = Color(0xFF4FBF86);
 

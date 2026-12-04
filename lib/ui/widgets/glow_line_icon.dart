@@ -90,6 +90,42 @@ enum GlowIconShape {
 
   /// Phone: what the phone itself is set to.
   phone,
+
+  /// Cloud, struck through: nothing goes over the internet.
+  cloudOff,
+
+  /// Picture, struck through: nothing is saved.
+  imageOff,
+
+  /// Switch: a permission can be taken back.
+  toggle,
+
+  /// Pencil: pick by hand.
+  pencil,
+
+  /// Sun on the horizon: too little light.
+  sunLow,
+
+  /// Light bulb: more light needed; what the tips are.
+  bulb,
+
+  /// Bookmark: where the user left off.
+  bookmark,
+
+  /// Camera, struck through: the camera picture is not kept.
+  cameraOff,
+
+  /// Head and shoulders: an account.
+  person,
+
+  /// Eye, struck through: no tracking.
+  eyeOff,
+
+  /// Shield with a tick: privacy.
+  shield,
+
+  /// Circular arrow turning back: do it again from the start.
+  restart,
 }
 
 /// Thin line icon on a 24-unit grid with rounded ends, like the icons on
@@ -442,8 +478,149 @@ Path _buildPath(GlowIconShape shape) {
         )
         ..moveTo(10.8, 17.7)
         ..lineTo(13.2, 17.7);
+    case GlowIconShape.cloudOff:
+      return Path()
+        ..moveTo(7, 18.5)
+        ..lineTo(17, 18.5)
+        ..arcToPoint(
+          const Offset(17.6, 10.55),
+          radius: const Radius.circular(4),
+          clockwise: false,
+        )
+        ..arcToPoint(
+          const Offset(7.1, 9.1),
+          radius: const Radius.circular(5.5),
+          clockwise: false,
+        )
+        ..arcToPoint(
+          const Offset(7, 18.5),
+          radius: const Radius.circular(4.75),
+          clockwise: false,
+        )
+        ..close()
+        ..addPath(_strike(), Offset.zero);
+    case GlowIconShape.imageOff:
+      return Path()
+        ..addRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(4, 5, 16, 14),
+            const Radius.circular(2),
+          ),
+        )
+        ..moveTo(4, 15.5)
+        ..lineTo(8.5, 11)
+        ..lineTo(12.5, 15)
+        ..lineTo(15, 12.5)
+        ..lineTo(20, 17.5)
+        ..addPath(_strike(), Offset.zero);
+    case GlowIconShape.toggle:
+      return Path()
+        ..addRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(3, 7, 18, 10),
+            const Radius.circular(5),
+          ),
+        )
+        ..addOval(Rect.fromCircle(center: const Offset(16, 12), radius: 2.6));
+    case GlowIconShape.pencil:
+      return Path()
+        ..moveTo(4.5, 19.5)
+        ..lineTo(8.5, 19.5)
+        ..lineTo(19, 9)
+        ..lineTo(15, 5)
+        ..lineTo(4.5, 15.5)
+        ..close()
+        ..moveTo(13, 7)
+        ..lineTo(17, 11);
+    case GlowIconShape.sunLow:
+      return Path()
+        ..moveTo(7.5, 16)
+        ..arcToPoint(const Offset(16.5, 16), radius: const Radius.circular(4.5))
+        ..moveTo(12, 6.5)
+        ..lineTo(12, 8.5)
+        ..moveTo(5.2, 9.7)
+        ..lineTo(6.6, 11.1)
+        ..moveTo(18.8, 9.7)
+        ..lineTo(17.4, 11.1)
+        ..moveTo(3, 16)
+        ..lineTo(5, 16)
+        ..moveTo(19, 16)
+        ..lineTo(21, 16)
+        ..moveTo(3.5, 19.5)
+        ..lineTo(20.5, 19.5);
+    case GlowIconShape.bulb:
+      return Path()
+        ..moveTo(12, 3)
+        ..arcToPoint(
+          const Offset(8.3, 13.7),
+          radius: const Radius.circular(6),
+          clockwise: false,
+        )
+        ..cubicTo(9, 14.3, 9.5, 15.1, 9.5, 16)
+        ..lineTo(14.5, 16)
+        ..cubicTo(14.5, 15.1, 15, 14.3, 15.7, 13.7)
+        ..arcToPoint(
+          const Offset(12, 3),
+          radius: const Radius.circular(6),
+          clockwise: false,
+        )
+        ..close()
+        ..moveTo(9.5, 18.5)
+        ..lineTo(14.5, 18.5)
+        ..moveTo(10.5, 21)
+        ..lineTo(13.5, 21);
+    case GlowIconShape.bookmark:
+      return Path()
+        ..moveTo(7, 3.5)
+        ..lineTo(17, 3.5)
+        ..arcToPoint(const Offset(18, 4.5), radius: const Radius.circular(1))
+        ..lineTo(18, 20.5)
+        ..lineTo(12, 16.5)
+        ..lineTo(6, 20.5)
+        ..lineTo(6, 4.5)
+        ..arcToPoint(const Offset(7, 3.5), radius: const Radius.circular(1))
+        ..close();
+    case GlowIconShape.cameraOff:
+      return _buildPath(GlowIconShape.camera)..addPath(_strike(), Offset.zero);
+    case GlowIconShape.person:
+      return Path()
+        ..addOval(Rect.fromCircle(center: const Offset(12, 8.5), radius: 3.8))
+        ..moveTo(4.5, 20)
+        ..cubicTo(5.7, 16.4, 8.5, 14.5, 12, 14.5)
+        ..cubicTo(15.5, 14.5, 18.3, 16.4, 19.5, 20);
+    case GlowIconShape.eyeOff:
+      return _buildPath(GlowIconShape.eye)..addPath(_strike(), Offset.zero);
+    case GlowIconShape.shield:
+      return Path()
+        ..moveTo(12, 3)
+        ..lineTo(19, 6)
+        ..lineTo(19, 11.5)
+        ..cubicTo(19, 16, 16, 19.5, 12, 21)
+        ..cubicTo(8, 19.5, 5, 16, 5, 11.5)
+        ..lineTo(5, 6)
+        ..close()
+        ..moveTo(9, 12)
+        ..lineTo(11.2, 14.2)
+        ..lineTo(15.5, 10);
+    case GlowIconShape.restart:
+      return Path()
+        ..moveTo(4, 12)
+        ..arcToPoint(
+          const Offset(6.6, 6.1),
+          radius: const Radius.circular(8),
+          largeArc: true,
+          clockwise: false,
+        )
+        ..moveTo(4, 4)
+        ..lineTo(4, 9)
+        ..lineTo(9, 9);
   }
 }
+
+/// The line across an icon that says "not": top left to bottom right.
+Path _strike() => Path()
+  ..moveTo(3.5, 3.5)
+  ..lineTo(20.5, 20.5);
 
 /// Eight flat-topped teeth on a ring, with a hole in the middle.
 Path _gear() {

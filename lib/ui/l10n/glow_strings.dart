@@ -3,12 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/look.dart';
 import 'eye_guide_strings.dart';
+import 'finish_strings.dart';
 import 'home_strings.dart';
 import 'looks_strings.dart';
+import 'privacy_strings.dart';
 import 'products_strings.dart';
 import 'scan_strings.dart';
+import 'scanning_strings.dart';
 import 'settings_strings.dart';
 import 'step_strings.dart';
+import 'welcome_strings.dart';
 
 // The app's text in Turkish and English.
 //
@@ -30,6 +34,9 @@ import 'step_strings.dart';
 // what it is. Counted text goes through a method so English can say
 // "1 step" and "2 steps". Turkish capitals are written out by hand: in Dart
 // 'i'.toUpperCase() is 'I', not 'İ' (see [GlowStrings.capitalise]).
+
+/// The app's name, the same in every language.
+const glowAppName = 'GlowGuide';
 
 /// No-break space: keeps a number on the line of its unit ("9 dk").
 const nbsp = ' ';
@@ -108,6 +115,10 @@ abstract class GlowStrings {
   StepStrings get step;
   EyeGuideStrings get eyeGuide;
   SettingsStrings get settings;
+  WelcomeStrings get welcome;
+  ScanningStrings get scanning;
+  FinishStrings get finish;
+  PrivacyStrings get privacy;
 
   // Bottom bar.
   String get tabHome;
@@ -253,6 +264,14 @@ class GlowStringsTr extends GlowStrings {
   EyeGuideStrings get eyeGuide => const EyeGuideStringsTr();
   @override
   SettingsStrings get settings => const SettingsStringsTr();
+  @override
+  WelcomeStrings get welcome => const WelcomeStringsTr();
+  @override
+  ScanningStrings get scanning => const ScanningStringsTr();
+  @override
+  FinishStrings get finish => const FinishStringsTr();
+  @override
+  PrivacyStrings get privacy => const PrivacyStringsTr();
 
   @override
   String get tabHome => 'Ana sayfa';
@@ -507,6 +526,14 @@ class GlowStringsEn extends GlowStrings {
   EyeGuideStrings get eyeGuide => const EyeGuideStringsEn();
   @override
   SettingsStrings get settings => const SettingsStringsEn();
+  @override
+  WelcomeStrings get welcome => const WelcomeStringsEn();
+  @override
+  ScanningStrings get scanning => const ScanningStringsEn();
+  @override
+  FinishStrings get finish => const FinishStringsEn();
+  @override
+  PrivacyStrings get privacy => const PrivacyStringsEn();
 
   @override
   String get tabHome => 'Home';

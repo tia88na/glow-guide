@@ -22,6 +22,7 @@ class MannequinFace extends StatelessWidget {
   const MannequinFace({
     super.key,
     this.showScan = false,
+    this.showScanFrame = true,
     this.viewport = defaultViewport,
     this.makeup = MannequinMakeup.bare,
     this.backdropColor,
@@ -36,6 +37,10 @@ class MannequinFace extends StatelessWidget {
 
   /// Draws the matched face points, the jaw line and the frame corners.
   final bool showScan;
+
+  /// With [showScan], draws the frame corners too. The scan screen leaves
+  /// them out: its oval is the frame.
+  final bool showScanFrame;
 
   final Rect viewport;
 
@@ -69,6 +74,7 @@ class MannequinFace extends StatelessWidget {
         child: CustomPaint(
           painter: _MannequinPainter(
             showScan: showScan,
+            showScanFrame: showScanFrame,
             viewport: viewport,
             makeup: makeup,
             backdropColor: backdropColor,
@@ -209,6 +215,7 @@ enum EyelinerWing {
 class _MannequinPainter extends CustomPainter {
   const _MannequinPainter({
     required this.showScan,
+    required this.showScanFrame,
     required this.viewport,
     required this.makeup,
     required this.backdropColor,
@@ -218,6 +225,7 @@ class _MannequinPainter extends CustomPainter {
   }) : super(repaint: zonePulse);
 
   final bool showScan;
+  final bool showScanFrame;
   final Rect viewport;
   final MannequinMakeup makeup;
   final Color? backdropColor;
@@ -238,16 +246,27 @@ class _MannequinPainter extends CustomPainter {
       ..translate(size.width / 2, size.height / 2)
       ..scale(scale)
       ..translate(-viewport.center.dx, -viewport.center.dy);
-    _paintPortrait(canvas);
+    _paintPortrait(
+      canvas,
+      Rect.fromCenter(
+        center: viewport.center,
+        width: size.width / scale,
+        height: size.height / scale,
+      ),
+    );
     if (showScan) _paintScan(canvas);
     canvas.restore();
   }
 
-  void _paintPortrait(Canvas canvas) {
+  /// [shown] is the part of the drawing in view. Where it runs past the
+  /// drawing's edges, as when the face is drawn small on a large picture,
+  /// the room runs on and the clothes run out of view.
+  void _paintPortrait(Canvas canvas, Rect shown) {
     final backdropColor = this.backdropColor;
+    final garment = Paint()..color = const Color(0xFFCDB8AA);
     canvas
       ..drawRect(
-        _backdrop,
+        _backdrop.expandToInclude(shown),
         backdropColor != null
             ? (Paint()..color = backdropColor)
             : (Paint()
@@ -259,7 +278,8 @@ class _MannequinPainter extends CustomPainter {
               )),
       )
       ..drawPath(_backHair, Paint()..color = _hairColor)
-      ..drawPath(_garment, Paint()..color = const Color(0xFFCDB8AA))
+      ..drawPath(_garment, garment)
+      ..drawPath(_garmentRunOn(shown), garment)
       ..drawPath(
         _neck,
         Paint()
@@ -494,6 +514,7 @@ class _MannequinPainter extends CustomPainter {
         ..drawCircle(point, 3.6, ring);
     }
 
+    if (!showScanFrame) return;
     final corner = _stroke(
       _white.withValues(alpha: 0.9),
       2.5,
@@ -507,6 +528,7 @@ class _MannequinPainter extends CustomPainter {
   @override
   bool shouldRepaint(_MannequinPainter oldDelegate) =>
       oldDelegate.showScan != showScan ||
+      oldDelegate.showScanFrame != showScanFrame ||
       oldDelegate.viewport != viewport ||
       oldDelegate.makeup != makeup ||
       oldDelegate.backdropColor != backdropColor ||
@@ -567,6 +589,34 @@ final _garment = svgPath(
   'M-80 500L-80 456C10 430 110 426 160 442L230 442'
   'C280 426 380 430 470 456L470 500Z',
 );
+/// The clothes past the drawing's edges, for a view [shown] that runs past
+/// them: the shoulders fall on as they leave the drawing and the body runs
+/// down out of view. It overlaps [_garment] a little, so no seam shows
+/// where the two meet.
+Path _garmentRunOn(Rect shown) {
+  final left = math.min(shown.left, _backdrop.left);
+  final right = math.max(shown.right, _backdrop.right);
+  final bottom = math.max(shown.bottom, _backdrop.bottom);
+  if (left == _backdrop.left &&
+      right == _backdrop.right &&
+      bottom == _backdrop.bottom) {
+    return Path();
+  }
+  // Each shoulder leaves the drawing 456 down, falling 26 for every 90 out.
+  double shoulder(double out) => math.min(bottom, 456 + out * 26 / 90);
+  return Path()
+    ..addPolygon([
+      Offset(_backdrop.left + 10, shoulder(-10)),
+      Offset(left, shoulder(_backdrop.left - left)),
+      Offset(left, bottom),
+      Offset(right, bottom),
+      Offset(right, shoulder(right - _backdrop.right)),
+      Offset(_backdrop.right - 10, shoulder(-10)),
+      Offset(_backdrop.right - 10, 480),
+      Offset(_backdrop.left + 10, 480),
+    ], true);
+}
+
 final _neck = svgPath('M164 356L226 356L238 448C214 458 176 458 152 448Z');
 final _face = svgPath(
   'M195 118C262 118 296 170 294 238C292 300 268 352 232 384'

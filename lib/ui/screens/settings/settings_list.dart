@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/glow_theme.dart';
 import '../../widgets/glow_line_icon.dart';
+import '../../widgets/text_measure.dart';
 
 // The parts both settings pages are made of: a heading, white cards of rows
 // with a small tile in front, a chevron or a mark at the end.
@@ -77,6 +78,7 @@ class SettingsRow extends StatelessWidget {
     this.titleLocale,
     this.subtitle,
     this.trailing,
+    this.trailingWidth,
     this.onTap,
   });
 
@@ -92,15 +94,65 @@ class SettingsRow extends StatelessWidget {
 
   final String? subtitle;
   final Widget? trailing;
+
+  /// How wide [trailing] is, for a wide one such as a button with a word
+  /// on it. When a word of the title or the subtitle would not fit beside
+  /// it, as with the largest text on a narrow phone, it goes under them, at
+  /// the row's end. Without it [trailing] always stays beside them.
+  final double? trailingWidth;
+
   final VoidCallback? onTap;
 
   static const _padding = 14.0;
+  static const _trailingGap = 12.0;
 
   /// Where the text starts, from the card's edge.
   static const textStart = _padding + SettingsTile.size + 14;
 
+  static TextStyle? _titleStyle(TextTheme text) => text.titleMedium;
+
+  static TextStyle? _subtitleStyle(TextTheme text) => text.bodyMedium?.copyWith(
+        fontSize: 13,
+        height: 1.35,
+        color: GlowColors.inkFaint,
+      );
+
   @override
   Widget build(BuildContext context) {
+    final trailingWidth = this.trailingWidth;
+    if (trailing == null || trailingWidth == null) {
+      return _row(context, trailingBelow: false);
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) => _row(
+        context,
+        trailingBelow: !_wordsFitBeside(
+          context,
+          constraints.maxWidth,
+          trailingWidth,
+        ),
+      ),
+    );
+  }
+
+  /// Whether every word of the title and the subtitle fits in the room a
+  /// row [width] wide leaves beside a trailing [trailingWidth] wide.
+  bool _wordsFitBeside(
+    BuildContext context,
+    double width,
+    double trailingWidth,
+  ) {
+    final text = Theme.of(context).textTheme;
+    final base = DefaultTextStyle.of(context).style;
+    final subtitle = this.subtitle;
+    final room = width - textStart - _padding - _trailingGap - trailingWidth;
+    return widestWord(context, title, base.merge(_titleStyle(text))) <= room &&
+        (subtitle == null ||
+            widestWord(context, subtitle, base.merge(_subtitleStyle(text))) <=
+                room);
+  }
+
+  Widget _row(BuildContext context, {required bool trailingBelow}) {
     final text = Theme.of(context).textTheme;
     final subtitle = this.subtitle;
     final trailing = this.trailing;
@@ -124,24 +176,24 @@ class SettingsRow extends StatelessWidget {
                 children: [
                   Text.rich(
                     TextSpan(text: title, locale: titleLocale),
-                    style: text.titleMedium,
+                    style: _titleStyle(text),
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: text.bodyMedium?.copyWith(
-                        fontSize: 13,
-                        height: 1.35,
-                        color: GlowColors.inkFaint,
-                      ),
+                    Text(subtitle, style: _subtitleStyle(text)),
+                  ],
+                  if (trailing != null && trailingBelow) ...[
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: trailing,
                     ),
                   ],
                 ],
               ),
             ),
-            if (trailing != null) ...[
-              const SizedBox(width: 12),
+            if (trailing != null && !trailingBelow) ...[
+              const SizedBox(width: _trailingGap),
               trailing,
             ],
           ],

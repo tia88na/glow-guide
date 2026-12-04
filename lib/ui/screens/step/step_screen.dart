@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../models/look.dart';
 import '../../data/look_plan.dart';
+import '../../data/look_run.dart';
 import '../../data/look_text.dart';
 import '../../data/product_catalog.dart';
 import '../../l10n/glow_strings.dart';
@@ -43,6 +44,7 @@ class StepScreen extends StatefulWidget {
     required this.products,
     this.startStep = 0,
     this.doneSteps = 0,
+    this.startOnFace = false,
     this.onProgress,
     this.onFinished,
     this.cameraView = stepCameraView,
@@ -61,12 +63,19 @@ class StepScreen extends StatefulWidget {
   /// Steps already finished, from the first, as [LookProgress] counts them.
   final int doneSteps;
 
+  /// Opens on the user's own face, the timer running, as after "Yüzümde
+  /// başla"; for a look the user starts again from the page that closes
+  /// it.
+  final bool startOnFace;
+
   /// Each time a step is finished, the new count of finished steps from the
   /// first, the skipped ones among them, for [LookProgress.doneSteps].
   final ValueChanged<int>? onProgress;
 
-  /// The last step is finished; the screen closes after this.
-  final VoidCallback? onFinished;
+  /// The last step is finished, with how the look went. The screen then
+  /// leaves it to the caller to move on, say to the page that closes the
+  /// look in its place; while this is null the screen closes itself.
+  final ValueChanged<LookRun>? onFinished;
 
   /// What the mirror shows while the user applies the step.
   final StepCameraBuilder cameraView;
@@ -92,7 +101,11 @@ class _StepScreenState extends State<StepScreen>
   late int _index = _openingIndex();
 
   /// Whether the mirror shows the user's face rather than the drawn one.
-  bool _onFace = false;
+  late bool _onFace = widget.startOnFace && _doable.isNotEmpty;
+
+  /// Runs while the mirror shows the user's face: how long the look took
+  /// on it.
+  final Stopwatch _onFaceClock = Stopwatch();
 
   /// Runs over the step's estimated time while the user applies it; has no
   /// duration when the step has no estimate. A clock, not an effect: it
@@ -110,6 +123,10 @@ class _StepScreenState extends State<StepScreen>
   void initState() {
     super.initState();
     _resetTimer();
+    if (_onFace) {
+      _onFaceClock.start();
+      if (_hasTimer) _timer.forward();
+    }
   }
 
   @override
@@ -171,6 +188,7 @@ class _StepScreenState extends State<StepScreen>
 
   void _applyOnFace() {
     setState(() => _onFace = true);
+    _onFaceClock.start();
     if (_hasTimer && !_timer.isCompleted) _timer.forward();
     _scrollToTop();
   }
@@ -178,6 +196,7 @@ class _StepScreenState extends State<StepScreen>
   /// Stops the timer and turns the mirror back to the drawn face.
   void _pause() {
     _timer.stop();
+    _onFaceClock.stop();
     setState(() => _onFace = false);
   }
 
@@ -215,8 +234,13 @@ class _StepScreenState extends State<StepScreen>
       return;
     }
     _timer.stop();
-    widget.onFinished?.call();
-    Navigator.maybePop(context);
+    _onFaceClock.stop();
+    final onFinished = widget.onFinished;
+    if (onFinished == null) {
+      Navigator.maybePop(context);
+      return;
+    }
+    onFinished(LookRun(done: {..._done}, onFaceTime: _onFaceClock.elapsed));
   }
 
   Future<void> _showAllSteps() async {

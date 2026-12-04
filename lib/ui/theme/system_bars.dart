@@ -11,3 +11,13 @@ const glowLightSystemBars = SystemUiOverlayStyle(
   systemNavigationBarColor: GlowColors.background,
   systemNavigationBarIconBrightness: Brightness.dark,
 );
+
+/// Light status bar icons over a camera picture, with the light navigation
+/// bar of the sheet under it: the face scan.
+const glowCameraSystemBars = SystemUiOverlayStyle(
+  statusBarColor: Color(0x00000000),
+  statusBarIconBrightness: Brightness.light,
+  statusBarBrightness: Brightness.dark,
+  systemNavigationBarColor: GlowColors.background,
+  systemNavigationBarIconBrightness: Brightness.dark,
+);

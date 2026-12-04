@@ -1,23 +1,31 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/look.dart';
+import '../data/face_scan_progress.dart';
 import '../data/labels.dart';
 import '../data/look_plan.dart';
 import '../data/look_progress.dart';
+import '../data/look_run.dart';
 import '../data/look_repository.dart';
 import '../data/mock_data.dart';
 import '../data/product_list.dart';
 import '../l10n/glow_strings.dart';
 import '../screens/eye_guide/eye_guide_screen.dart';
+import '../screens/face_scan/face_scan_screen.dart';
+import '../screens/finish/look_finish_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/looks/look_detail_screen.dart';
 import '../screens/looks/looks_screen.dart';
 import '../screens/products/product_sheet.dart';
 import '../screens/products/products_screen.dart';
 import '../screens/scan_result/scan_result_screen.dart';
+import '../screens/settings/data_screen.dart';
 import '../screens/settings/language_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/step/step_screen.dart';
+import '../screens/welcome/welcome_screen.dart';
 import '../theme/glow_colors.dart';
 import '../widgets/glow_nav_bar.dart';
 
@@ -96,8 +104,43 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
       ),
       (
         t('Ayarlar', 'Settings'),
-        t('Yüzün, dil, sürüm', 'Your face, language, version'),
-        () => _openSettings(context, language: widget.language, say: _say),
+        t(
+          'Yüzün, dil, verilerin, sürüm',
+          'Your face, language, your data, version',
+        ),
+        _openMenuSettings,
+      ),
+      (
+        t('İlk açılış', 'Welcome'),
+        t(
+          'Karşılama, kamera izni, örnek tarama',
+          'Welcome, camera permission, sample scan',
+        ),
+        _openWelcome,
+      ),
+      (
+        t('Yüz tarama', 'Face scan'),
+        t(
+          'Oval, bulunan özellikler, az ışık',
+          'Oval, traits as found, low light',
+        ),
+        () => Navigator.of(context).push(_scanRoute()),
+      ),
+      (
+        t('Görünüm bitti: yüzünde', 'Look finished: on the face'),
+        t(
+          'Yapılan adımlar, süre, eksik ürün',
+          'Steps done, time taken, a missing product',
+        ),
+        () => _openFinish(onFace: true),
+      ),
+      (
+        t('Görünüm bitti: mankende', 'Look finished: on the mannequin'),
+        t(
+          'İzlenen adımlar, yüzünde başla',
+          'Steps watched, start on the face',
+        ),
+        () => _openFinish(onFace: false),
       ),
     ];
 
@@ -184,26 +227,162 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
   }
 
   /// The step screen on Clean Girl's third step, the first two done, with
-  /// the mock products.
+  /// the mock products; the page that closes the look after the last step.
   Future<void> _openStepScreen() async {
     final bundled = await _bundledLooks();
     if (bundled == null || !mounted) return;
+    await Navigator.of(context).push(_stepRoute(bundled, from: 2, done: 2));
+  }
 
-    await Navigator.of(context).push(
+  /// Clean Girl on the step screen with the mock products, from step
+  /// [from], [done] steps finished; on the user's face at once when
+  /// [onFace].
+  Route<void> _stepRoute(
+    List<Look> bundled, {
+    int from = 0,
+    int done = 0,
+    bool onFace = false,
+  }) {
+    return MaterialPageRoute<void>(
+      builder: (routeContext) {
+        final s = GlowStrings.of(routeContext);
+        final look = _cleanGirl([...bundled, ...mockExtraLooks(s.language)]);
+        return StepScreen(
+          look: look,
+          products: mockProducts(s.language),
+          startStep: from,
+          doneSteps: done,
+          startOnFace: onFace,
+          onFinished: (run) => Navigator.of(routeContext)
+              .pushReplacement(_finishRoute(bundled, run)),
+        );
+      },
+    );
+  }
+
+  /// The page that closes Clean Girl after [run], with the mock products.
+  /// "Ekle" opens the add sheet; the product is not kept.
+  Route<void> _finishRoute(List<Look> bundled, LookRun run) {
+    return MaterialPageRoute<void>(
+      builder: (routeContext) {
+        final s = GlowStrings.of(routeContext);
+        final looks = [...bundled, ...mockExtraLooks(s.language)];
+        final products = mockProducts(s.language);
+        void again() => Navigator.of(routeContext)
+            .pushReplacement(_stepRoute(bundled, onFace: true));
+        return LookFinishScreen(
+          look: _cleanGirl(looks),
+          products: products,
+          run: run,
+          onAgain: again,
+          onStartOnFace: again,
+          onAddProduct: (category) async {
+            final product = await showAddProductSheet(
+              context: routeContext,
+              looks: looks,
+              products: products,
+              category: category,
+            );
+            if (product != null) _say(s.productAdded(product.name));
+          },
+        );
+      },
+    );
+  }
+
+  /// The page that closes Clean Girl as if the user had just done it: on
+  /// the face in 11 minutes, every step they have a product for done, or
+  /// only watched on the mannequin.
+  Future<void> _openFinish({required bool onFace}) async {
+    final bundled = await _bundledLooks();
+    if (bundled == null || !mounted) return;
+    final s = GlowStrings.of(context);
+    final look = _cleanGirl([...bundled, ...mockExtraLooks(s.language)]);
+    final products = mockProducts(s.language);
+    final run = onFace
+        ? LookRun(
+            done: {
+              for (final (index, step) in look.steps.indexed)
+                if (productForStep(step, products) != null) index,
+            },
+            onFaceTime: const Duration(minutes: 11),
+          )
+        : LookRun(done: {for (var i = 0; i < look.stepCount; i++) i});
+    await Navigator.of(context).push(_finishRoute(bundled, run));
+  }
+
+  /// The first screen, as on a fresh install or after "Tüm verilerimi
+  /// sil": "Kamerayı aç" runs the sample scan, "Kamerasız devam et" opens
+  /// the scan result to pick the traits by hand.
+  void _openWelcome() {
+    Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (routeContext) {
-          final s = GlowStrings.of(routeContext);
-          final look = _cleanGirl([...bundled, ...mockExtraLooks(s.language)]);
-          return StepScreen(
-            look: look,
-            products: mockProducts(s.language),
-            startStep: 2,
-            doneSteps: 2,
-            onFinished: () => _say(s.lookFinished(look.name)),
-          );
+        builder: (routeContext) => WelcomeScreen(
+          onOpenCamera: () => Navigator.of(routeContext).push(_scanRoute()),
+          onContinueWithoutCamera: () => Navigator.of(routeContext)
+              .push(_resultRoute(mockFaceProfile)),
+        ),
+      ),
+    );
+  }
+
+  /// The face scan on sample progress; the scan result in its place once
+  /// it has every trait, or at "Kendim seçeyim".
+  Route<void> _scanRoute() {
+    return MaterialPageRoute<void>(
+      builder: (routeContext) => _SampleScan(
+        onDone: (profile) => Navigator.of(routeContext)
+            .pushReplacement(_resultRoute(profile)),
+        onPickMyself: () => Navigator.of(routeContext)
+            .pushReplacement(_resultRoute(mockFaceProfile)),
+      ),
+    );
+  }
+
+  /// The scan result for [profile]: "Tekrar tara" scans again in its
+  /// place, "Devam et" goes on to the home screen.
+  Route<void> _resultRoute(FaceProfile profile) {
+    return MaterialPageRoute<void>(
+      builder: (routeContext) => ScanResultScreen(
+        profile: profile,
+        onRescan: () =>
+            Navigator.of(routeContext).pushReplacement(_scanRoute()),
+        onContinue: (_) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          _openTabs(GlowTab.home);
         },
       ),
     );
+  }
+
+  /// The settings from the menu, with the mock products and Clean Girl
+  /// left at its third step on the data page. Deleting there changes
+  /// nothing the menu keeps.
+  Future<void> _openMenuSettings() async {
+    final bundled = await _bundledLooks();
+    if (bundled == null || !mounted) return;
+    _openSettings(
+      context,
+      language: widget.language,
+      say: _say,
+      onStartOver: _startOver,
+      productCount: () =>
+          mockProducts(GlowStrings.of(context).language).length,
+      progress: () => LookProgress(
+        look: _cleanGirl([
+          ...bundled,
+          ...mockExtraLooks(GlowStrings.of(context).language),
+        ]),
+        doneSteps: 2,
+      ),
+    );
+  }
+
+  /// After "Tüm verilerimi sil": every page over the menu closes, and the
+  /// app starts again from its first screen.
+  void _startOver() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _openWelcome();
   }
 
   /// The main screens on [tab], with the bundled looks and the mock ones,
@@ -219,6 +398,7 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
           bundled: bundled,
           language: widget.language,
           say: _say,
+          startOver: _startOver,
         ),
       ),
     );
@@ -274,13 +454,20 @@ Look _cleanGirl(List<Look> looks) => looks.firstWhere(
       orElse: () => looks.first,
     );
 
-/// The settings page over the screen of [context], with the language page
-/// and the face profile behind its rows. The language picked there goes to
-/// [language], which the app listens to.
+/// The settings page over the screen of [context], with the language page,
+/// the face profile and the data page behind its rows. The language picked
+/// there goes to [language], which the app listens to. The data page reads
+/// [productCount] and [progress] each time it opens; "Tüm verilerimi sil"
+/// calls [onStartOver].
 void _openSettings(
   BuildContext context, {
   required ValueNotifier<GlowLanguage?> language,
   required ValueChanged<String> say,
+  required VoidCallback onStartOver,
+  required int Function() productCount,
+  required LookProgress? Function() progress,
+  VoidCallback? onDeleteProducts,
+  VoidCallback? onDeleteProgress,
 }) {
   final navigator = Navigator.of(context);
 
@@ -307,6 +494,20 @@ void _openSettings(
         ),
       );
 
+  void openData() => navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => DataScreen(
+            profile: mockFaceProfile,
+            productCount: productCount(),
+            progress: progress(),
+            onDeleteProducts: onDeleteProducts,
+            onDeleteProgress: onDeleteProgress,
+            onDeleteAll: onStartOver,
+            appVersion: _appVersion,
+          ),
+        ),
+      );
+
   navigator.push(
     MaterialPageRoute<void>(
       builder: (_) => ValueListenableBuilder<GlowLanguage?>(
@@ -318,10 +519,123 @@ void _openSettings(
           onOpenProfile: openProfile,
           onRescan: () => say(GlowStrings.of(context).cameraNotConnected),
           onOpenLanguage: openLanguage,
+          onOpenData: openData,
         ),
       ),
     ),
   );
+}
+
+/// The face scan on sample progress: no face at first, then the traits one
+/// by one with a spell of low light halfway, and [onDone] once all four are
+/// found. Stands in for the camera side until it reports real progress.
+class _SampleScan extends StatefulWidget {
+  const _SampleScan({required this.onDone, required this.onPickMyself});
+
+  final ValueChanged<FaceProfile> onDone;
+  final VoidCallback onPickMyself;
+
+  @override
+  State<_SampleScan> createState() => _SampleScanState();
+}
+
+class _SampleScanState extends State<_SampleScan> {
+  static const _face = mockFaceProfile;
+
+  /// What the scan has found at each stage, and how long the stage lasts.
+  static final _stages = <(FaceScanProgress, Duration)>[
+    (const FaceScanProgress(), const Duration(milliseconds: 1600)),
+    (
+      const FaceScanProgress(faceFound: true),
+      const Duration(milliseconds: 1400),
+    ),
+    (
+      FaceScanProgress(faceFound: true, faceShape: _face.faceShape),
+      const Duration(milliseconds: 1600),
+    ),
+    (
+      FaceScanProgress(
+        faceFound: true,
+        faceShape: _face.faceShape,
+        eyeShape: _face.eyeShape,
+      ),
+      const Duration(milliseconds: 1400),
+    ),
+    (
+      FaceScanProgress(
+        faceFound: true,
+        faceShape: _face.faceShape,
+        eyeShape: _face.eyeShape,
+        lowLight: true,
+      ),
+      const Duration(milliseconds: 3600),
+    ),
+    (
+      FaceScanProgress(
+        faceFound: true,
+        faceShape: _face.faceShape,
+        eyeShape: _face.eyeShape,
+      ),
+      const Duration(milliseconds: 1400),
+    ),
+    (
+      FaceScanProgress(
+        faceFound: true,
+        faceShape: _face.faceShape,
+        eyeShape: _face.eyeShape,
+        skinType: _face.skinType,
+      ),
+      const Duration(milliseconds: 1600),
+    ),
+    (
+      FaceScanProgress(
+        faceFound: true,
+        faceShape: _face.faceShape,
+        eyeShape: _face.eyeShape,
+        skinType: _face.skinType,
+        undertone: _face.undertone,
+      ),
+      const Duration(milliseconds: 1000),
+    ),
+  ];
+
+  var _stage = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _schedule() {
+    _timer = Timer(_stages[_stage].$2, () {
+      if (!mounted) return;
+      if (_stage == _stages.length - 1) {
+        widget.onDone(_stages[_stage].$1.profile ?? _face);
+        return;
+      }
+      setState(() => _stage++);
+      _schedule();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FaceScanScreen(
+      progress: _stages[_stage].$1,
+      onPickMyself: () {
+        _timer?.cancel();
+        widget.onPickMyself();
+      },
+    );
+  }
 }
 
 /// The home, looks, products and eye guide screens as the tabs of one page,
@@ -338,6 +652,7 @@ class _MainTabs extends StatefulWidget {
     required this.bundled,
     required this.language,
     required this.say,
+    required this.startOver,
   });
 
   final GlowTab initialTab;
@@ -350,6 +665,9 @@ class _MainTabs extends StatefulWidget {
 
   /// Shows a message.
   final ValueChanged<String> say;
+
+  /// "Tüm verilerimi sil" on the data page.
+  final VoidCallback startOver;
 
   @override
   State<_MainTabs> createState() => _MainTabsState();
@@ -365,10 +683,13 @@ class _MainTabsState extends State<_MainTabs> {
       ValueNotifier<List<UserProduct>>(mockProducts(GlowLanguage.tr));
 
   /// The look in progress and how far the user got; moves on as steps are
-  /// finished on the step screen.
-  late final _progress = ValueNotifier<LookProgress>(
+  /// finished on the step screen. Null once deleted on the data page.
+  late final _progress = ValueNotifier<LookProgress?>(
     LookProgress(look: _cleanGirl(widget.bundled), doneSteps: 2),
   );
+
+  /// The route of this page, which "Ana sayfaya dön" goes back to.
+  ModalRoute<Object?>? _route;
 
   late final _changes = Listenable.merge([_products, _progress]);
 
@@ -395,8 +716,9 @@ class _MainTabsState extends State<_MainTabs> {
   Look _lookIn(GlowLanguage language, Look look) => _looksIn(language)
       .firstWhere((other) => other.id == look.id, orElse: () => look);
 
-  LookProgress _progressIn(GlowLanguage language) {
+  LookProgress? _progressIn(GlowLanguage language) {
     final progress = _progress.value;
+    if (progress == null) return null;
     return LookProgress(
       look: _lookIn(language, progress.look),
       doneSteps: progress.doneSteps,
@@ -450,7 +772,9 @@ class _MainTabsState extends State<_MainTabs> {
   /// look in progress.
   int _doneOn(Look look) {
     final progress = _progress.value;
-    return look.id == progress.look.id ? progress.doneSteps : 0;
+    return progress != null && look.id == progress.look.id
+        ? progress.doneSteps
+        : 0;
   }
 
   void _openLook(Look look) {
@@ -482,32 +806,83 @@ class _MainTabsState extends State<_MainTabs> {
     );
   }
 
-  /// The step screen over the screen of [context], on [look] from step
-  /// [from], [done] steps finished. Each step finished there becomes the
-  /// page's progress.
+  /// The step screen over the screen of [context], or in its place when
+  /// [replace], on [look] from step [from], [done] steps finished; on the
+  /// user's face at once when [onFace]. Each step finished there becomes
+  /// the page's progress; after the last one the page that closes the look
+  /// takes its place.
   void _openSteps(
     BuildContext context,
     Look look, {
     required int from,
     required int done,
+    bool onFace = false,
+    bool replace = false,
   }) {
-    Navigator.of(context).push(
+    final route = MaterialPageRoute<void>(
+      builder: (routeContext) {
+        final s = GlowStrings.of(routeContext);
+        final shown = _lookIn(s.language, look);
+        return StepScreen(
+          look: shown,
+          products: _shownProducts(s.language),
+          startStep: from,
+          doneSteps: done,
+          startOnFace: onFace,
+          onProgress: (doneSteps) => _progress.value =
+              LookProgress(look: shown, doneSteps: doneSteps),
+          onFinished: (run) => _finish(routeContext, look, run),
+        );
+      },
+    );
+    final navigator = Navigator.of(context);
+    if (replace) {
+      navigator.pushReplacement(route);
+    } else {
+      navigator.push(route);
+    }
+  }
+
+  /// The page that closes [look] after [run], in place of the step screen
+  /// of [context]. A product added from it shows there at once.
+  void _finish(BuildContext context, Look look, LookRun run) {
+    Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (routeContext) {
-          final s = GlowStrings.of(routeContext);
-          final shown = _lookIn(s.language, look);
-          return StepScreen(
-            look: shown,
-            products: _shownProducts(s.language),
-            startStep: from,
-            doneSteps: done,
-            onProgress: (doneSteps) => _progress.value =
-                LookProgress(look: shown, doneSteps: doneSteps),
-            onFinished: () => widget.say(s.lookFinished(shown.name)),
-          );
-        },
+        builder: (routeContext) => ListenableBuilder(
+          listenable: _products,
+          builder: (context, _) {
+            final language = GlowStrings.of(context).language;
+            void again() => _openSteps(
+                  routeContext,
+                  look,
+                  from: 0,
+                  done: 0,
+                  onFace: true,
+                  replace: true,
+                );
+            return LookFinishScreen(
+              look: _lookIn(language, look),
+              products: _shownProducts(language),
+              run: run,
+              onHome: _goHome,
+              onAgain: again,
+              onStartOnFace: again,
+              onAddProduct: (category) =>
+                  _addProduct(routeContext, category: category),
+            );
+          },
+        ),
       ),
     );
+  }
+
+  /// "Ana sayfaya dön": every page over this one closes, on the home tab.
+  void _goHome() {
+    final route = _route;
+    if (route != null) {
+      Navigator.of(context).popUntil((other) => other == route);
+    }
+    _select(GlowTab.home);
   }
 
   /// The eye guide's "Adım adım çiz": the style's steps on the step screen.
@@ -521,7 +896,10 @@ class _MainTabsState extends State<_MainTabs> {
           return StepScreen(
             look: look,
             products: _shownProducts(s.language),
-            onFinished: () => widget.say(s.lookFinished(look.name)),
+            onFinished: (_) {
+              Navigator.of(routeContext).pop();
+              widget.say(s.lookFinished(look.name));
+            },
           );
         },
       ),
@@ -533,6 +911,7 @@ class _MainTabsState extends State<_MainTabs> {
   void _continue(BuildContext context) {
     final language = GlowStrings.of(context).language;
     final progress = _progressIn(language);
+    if (progress == null) return;
     final next = nextStepIndex(
       progress.look,
       _shownProducts(language),
@@ -553,6 +932,7 @@ class _MainTabsState extends State<_MainTabs> {
   @override
   Widget build(BuildContext context) {
     final s = GlowStrings.of(context);
+    _route = ModalRoute.of(context);
 
     return ListenableBuilder(
       listenable: _changes,
@@ -594,6 +974,11 @@ class _MainTabsState extends State<_MainTabs> {
                 context,
                 language: widget.language,
                 say: widget.say,
+                onStartOver: widget.startOver,
+                productCount: () => _products.value.length,
+                progress: () => _progressIn(GlowStrings.of(context).language),
+                onDeleteProducts: () => _products.value = const [],
+                onDeleteProgress: () => _progress.value = null,
               ),
             ),
         };
