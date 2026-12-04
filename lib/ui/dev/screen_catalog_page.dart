@@ -357,19 +357,24 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
       builder: (routeContext) => FaceBuilderScreen(
         found: found,
         onDone: (profile) => Navigator.of(routeContext)
-            .pushReplacement(_resultRoute(profile, pickedByHand: true)),
+            .pushReplacement(
+              _resultRoute(profile, mode: ScanResultMode.pickedByHand),
+            ),
       ),
     );
   }
 
-  /// The scan result for [profile]: "Tekrar tara" ("Yüzünü tara" when
-  /// [pickedByHand]) scans in its place, "Devam et" goes on to the home
-  /// screen.
-  Route<void> _resultRoute(FaceProfile profile, {bool pickedByHand = false}) {
+  /// The scan result for [profile]: "Tekrar tara" ("Yüzünü tara" past a
+  /// [mode] other than a scan) scans in its place, "Devam et" goes on to
+  /// the home screen.
+  Route<void> _resultRoute(
+    FaceProfile profile, {
+    ScanResultMode mode = ScanResultMode.scanned,
+  }) {
     return MaterialPageRoute<void>(
       builder: (routeContext) => ScanResultScreen(
         profile: profile,
-        pickedByHand: pickedByHand,
+        mode: mode,
         onRescan: () =>
             Navigator.of(routeContext).pushReplacement(_scanRoute()),
         onContinue: (_) {
@@ -483,7 +488,9 @@ Look _cleanGirl(List<Look> looks) => looks.firstWhere(
 /// the face profile and the data page behind its rows. The language picked
 /// there goes to [language], which the app listens to. The data page reads
 /// [productCount] and [progress] each time it opens; "Tüm verilerimi sil"
-/// calls [onStartOver].
+/// calls [onStartOver]. "Kaydet" on the face's page keeps what was changed
+/// there while the settings are open; the menu's other screens keep the
+/// sample face.
 void _openSettings(
   BuildContext context, {
   required ValueNotifier<GlowLanguage?> language,
@@ -495,6 +502,7 @@ void _openSettings(
   VoidCallback? onDeleteProgress,
 }) {
   final navigator = Navigator.of(context);
+  final face = ValueNotifier<FaceProfile>(mockFaceProfile);
 
   void openLanguage() => navigator.push(
         MaterialPageRoute<void>(
@@ -511,10 +519,14 @@ void _openSettings(
   void openProfile() => navigator.push(
         MaterialPageRoute<void>(
           builder: (routeContext) => ScanResultScreen(
-            profile: mockFaceProfile,
+            profile: face.value,
+            mode: ScanResultMode.saved,
             onRescan: () =>
                 say(GlowStrings.of(routeContext).cameraNotConnected),
-            onContinue: (_) => Navigator.of(routeContext).pop(),
+            onContinue: (profile) {
+              face.value = profile;
+              Navigator.of(routeContext).pop();
+            },
           ),
         ),
       );
@@ -522,7 +534,7 @@ void _openSettings(
   void openData() => navigator.push(
         MaterialPageRoute<void>(
           builder: (_) => DataScreen(
-            profile: mockFaceProfile,
+            profile: face.value,
             productCount: productCount(),
             progress: progress(),
             onDeleteProducts: onDeleteProducts,
@@ -535,11 +547,11 @@ void _openSettings(
 
   navigator.push(
     MaterialPageRoute<void>(
-      builder: (_) => ValueListenableBuilder<GlowLanguage?>(
-        valueListenable: language,
-        builder: (context, picked, _) => SettingsScreen(
-          profile: mockFaceProfile,
-          language: picked,
+      builder: (_) => ListenableBuilder(
+        listenable: Listenable.merge([language, face]),
+        builder: (context, _) => SettingsScreen(
+          profile: face.value,
+          language: language.value,
           appVersion: _appVersion,
           onOpenProfile: openProfile,
           onRescan: () => say(GlowStrings.of(context).cameraNotConnected),

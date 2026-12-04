@@ -17,8 +17,12 @@ abstract class ScanStrings {
   /// found by a scan: "Yüzün hazır" / "Here’s your face".
   String get pickedTitle;
 
-  /// [correctHint] when the traits were picked by hand.
-  String get pickedHint;
+  /// [title] for the face saved before, opened from the settings: "Yüzün"
+  /// / "Your face".
+  String get savedTitle;
+
+  /// [correctHint] when the traits were picked by hand or saved before.
+  String get changeHint;
 
   // The four traits, on their tiles and as the title of the list that
   // corrects one.
@@ -52,9 +56,13 @@ abstract class ScanStrings {
   String get rescan;
   String get continueLabel;
 
-  /// [rescan] when the traits were picked by hand: there was no scan to do
-  /// again.
+  /// [rescan] when the traits were not just found by a scan: there may
+  /// have been no scan to do again.
   String get scanFace;
+
+  /// [continueLabel] for the face saved before: what was changed here is
+  /// kept.
+  String get save;
 
   /// Under the trait picker's title.
   String get pickerHint;
@@ -72,7 +80,9 @@ class ScanStringsTr extends ScanStrings {
   @override
   String get pickedTitle => 'Yüzün hazır';
   @override
-  String get pickedHint => 'Değiştirmek istediğine dokun.';
+  String get savedTitle => 'Yüzün';
+  @override
+  String get changeHint => 'Değiştirmek istediğine dokun.';
   @override
   String get faceShape => 'Yüz şekli';
   @override
@@ -140,6 +150,8 @@ class ScanStringsTr extends ScanStrings {
   @override
   String get scanFace => 'Yüzünü tara';
   @override
+  String get save => 'Kaydet';
+  @override
   String get pickerHint => 'Sana en yakın olanı seç.';
 }
 
@@ -155,7 +167,9 @@ class ScanStringsEn extends ScanStrings {
   @override
   String get pickedTitle => 'Here’s your face';
   @override
-  String get pickedHint => 'Tap any of them to change it.';
+  String get savedTitle => 'Your face';
+  @override
+  String get changeHint => 'Tap any of them to change it.';
   @override
   String get faceShape => 'Face shape';
   @override
@@ -227,6 +241,8 @@ class ScanStringsEn extends ScanStrings {
   String get continueLabel => 'Continue';
   @override
   String get scanFace => 'Scan your face';
+  @override
+  String get save => 'Save';
   @override
   String get pickerHint => 'Pick the closest match.';
 }

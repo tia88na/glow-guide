@@ -11,45 +11,61 @@ import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/system_bars.dart';
 import '../../widgets/glow_line_icon.dart';
+import '../../widgets/glow_round_button.dart';
 import '../../widgets/text_measure.dart';
 import '../../widgets/mannequin_face.dart';
 import 'trait_picker_sheet.dart';
 
+/// What the traits on [ScanResultScreen] are, which decides how the page
+/// speaks of them.
+enum ScanResultMode {
+  /// Just found by the face scan: "Tarama tamamlandı" over the scanned
+  /// face, "Yüzünü tanıdım", "Tekrar tara" and "Devam et".
+  scanned,
+
+  /// Just picked by hand on "Yüzünü kur": "Yüzün hazır", "Yüzünü tara" and
+  /// "Devam et".
+  pickedByHand,
+
+  /// The face saved before, opened from the settings to look at or change:
+  /// a back button, "Yüzün", "Yüzünü tara" and "Kaydet".
+  saved,
+}
+
 /// Shown after the face scan: what the scan found, a way to correct each
 /// trait, and two tips for this face. Design A ("Editoryal") on the canvas.
 ///
-/// After "Yüzünü kur" it shows the traits picked there, with
-/// [pickedByHand].
+/// The same page shows the traits picked on "Yüzünü kur" and, from the
+/// settings, the face saved before; [mode] says which.
 class ScanResultScreen extends StatefulWidget {
   const ScanResultScreen({
     super.key,
     required this.profile,
-    this.pickedByHand = false,
+    this.mode = ScanResultMode.scanned,
     this.preview,
     this.onRescan,
     this.onContinue,
   });
 
-  /// What the scan found, or what was picked by hand. The user can correct
-  /// each trait here.
+  /// What the scan found, what was picked by hand or what was saved. The
+  /// user can correct each trait here.
   final FaceProfile profile;
 
-  /// The traits were picked by hand on "Yüzünü kur", not found by a scan.
-  /// The page then does not speak of a scan: no "Tarama tamamlandı", a
-  /// title of its own, and "Yüzünü tara" in place of "Tekrar tara". At the
-  /// top is the drawn face with the traits as they stand, in place of
-  /// [preview].
-  final bool pickedByHand;
+  /// Unless the traits were just found by a scan, the page does not speak
+  /// of one, and at the top is the drawn face with the traits as they
+  /// stand, in place of [preview].
+  final ScanResultMode mode;
 
   /// Picture at the top. The camera side can pass the captured frame with
   /// its landmarks here; until then a drawn face stands in.
   final Widget? preview;
 
-  /// "Tekrar tara", or "Yüzünü tara" with [pickedByHand]. The button is
+  /// "Tekrar tara" after a scan, otherwise "Yüzünü tara". The button is
   /// disabled while this is null.
   final VoidCallback? onRescan;
 
-  /// "Devam et", with the profile as the user left it.
+  /// "Devam et" ("Kaydet" for the face saved before), with the profile as
+  /// the user left it.
   final ValueChanged<FaceProfile>? onContinue;
 
   @override
@@ -74,8 +90,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     final profile = _profile;
     final advice = adviceFor(s, profile);
     final onContinue = widget.onContinue;
-    final byHand = widget.pickedByHand;
-    final picture = byHand
+    final mode = widget.mode;
+    final scanned = mode == ScanResultMode.scanned;
+    final picture = !scanned
         ? MannequinFace(
             faceShape: profile.faceShape,
             eyeShape: profile.eyeShape,
@@ -136,19 +153,28 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Hero(picture: picture, scanDone: !byHand),
+                    _Hero(
+                      picture: picture,
+                      scanDone: scanned,
+                      back: mode == ScanResultMode.saved,
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            byHand ? s.scan.pickedTitle : s.scan.title,
+                            switch (mode) {
+                              ScanResultMode.scanned => s.scan.title,
+                              ScanResultMode.pickedByHand =>
+                                s.scan.pickedTitle,
+                              ScanResultMode.saved => s.scan.savedTitle,
+                            },
                             style: text.headlineMedium,
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            byHand ? s.scan.pickedHint : s.scan.correctHint,
+                            scanned ? s.scan.correctHint : s.scan.changeHint,
                             style: text.bodyLarge,
                           ),
                           const SizedBox(height: 16),
@@ -168,9 +194,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
               ),
             ),
             _BottomBar(
-              rescanLabel: byHand ? s.scan.scanFace : s.scan.rescan,
-              rescanIcon:
-                  byHand ? GlowIconShape.scanFace : GlowIconShape.refresh,
+              mode: mode,
               onRescan: widget.onRescan,
               onContinue: onContinue == null ? null : () => onContinue(_profile),
             ),
@@ -209,12 +233,20 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.picture, required this.scanDone});
+  const _Hero({
+    required this.picture,
+    required this.scanDone,
+    required this.back,
+  });
 
   final Widget picture;
 
   /// Puts "Tarama tamamlandı" over the picture.
   final bool scanDone;
+
+  /// Puts a back button over the picture, as on a page opened over
+  /// another.
+  final bool back;
 
   @override
   Widget build(BuildContext context) {
@@ -235,6 +267,13 @@ class _Hero extends StatelessWidget {
                 left: 20,
                 top: media.padding.top + 10,
                 child: const _ScanDoneChip(),
+              ),
+            // Where the settings' other pages have theirs.
+            if (back)
+              Positioned(
+                left: 20,
+                top: media.padding.top + 8,
+                child: const GlowBackButton(),
               ),
           ],
         ),
@@ -473,16 +512,12 @@ class _AdviceCard extends StatelessWidget {
 
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
-    required this.rescanLabel,
-    required this.rescanIcon,
+    required this.mode,
     required this.onRescan,
     required this.onContinue,
   });
 
-  /// "Tekrar tara" or "Yüzünü tara", and its icon.
-  final String rescanLabel;
-  final GlowIconShape rescanIcon;
-
+  final ScanResultMode mode;
   final VoidCallback? onRescan;
   final VoidCallback? onContinue;
 
@@ -493,18 +528,29 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final continueLabel = GlowStrings.of(context).scan.continueLabel;
+    final s = GlowStrings.of(context).scan;
+    final scanned = mode == ScanResultMode.scanned;
+    final saving = mode == ScanResultMode.saved;
+    final rescanLabel = scanned ? s.rescan : s.scanFace;
+    final continueLabel = saving ? s.save : s.continueLabel;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     const padding = EdgeInsets.symmetric(horizontal: _padding);
     final rescan = OutlinedButton(
       onPressed: onRescan,
       style: OutlinedButton.styleFrom(padding: padding),
-      child: _ButtonLabel(rescanLabel, rescanIcon, iconFirst: true),
+      child: _ButtonLabel(
+        rescanLabel,
+        scanned ? GlowIconShape.refresh : GlowIconShape.scanFace,
+        iconFirst: true,
+      ),
     );
     final next = FilledButton(
       onPressed: onContinue,
       style: FilledButton.styleFrom(padding: padding),
-      child: _ButtonLabel(continueLabel, GlowIconShape.arrowForward),
+      // "Kaydet" with a tick before it, as "Bitti" on "Yüzünü kur".
+      child: saving
+          ? _ButtonLabel(continueLabel, GlowIconShape.check, iconFirst: true)
+          : _ButtonLabel(continueLabel, GlowIconShape.arrowForward),
     );
 
     return Padding(
