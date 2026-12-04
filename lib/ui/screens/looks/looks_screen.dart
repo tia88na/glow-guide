@@ -15,6 +15,7 @@ import '../../widgets/glow_line_icon.dart';
 import '../../widgets/glow_nav_bar.dart';
 import '../../widgets/look_pills.dart';
 import '../../widgets/look_portrait.dart';
+import '../../widgets/whole_words_text.dart';
 
 /// Every look, one per row, with filters: what it gives, how long it takes
 /// and what the user still needs for it. Design A ("Katalog") on the
@@ -239,6 +240,15 @@ class _LookRow extends StatelessWidget {
 
   final VoidCallback? onTap;
 
+  /// Around the picture and the words.
+  static const _padding = 10.0;
+
+  /// Between the picture and the words.
+  static const _gap = 14.0;
+
+  /// After the words, at the row's end.
+  static const _textEnd = 4.0;
+
   @override
   Widget build(BuildContext context) {
     final s = GlowStrings.of(context);
@@ -253,52 +263,66 @@ class _LookRow extends StatelessWidget {
         s.stepsProgressSpoken(progress.doneSteps, look.stepCount),
     ].map(_withoutFullStop).where((part) => part.isNotEmpty).join('. ');
 
-    final content = Padding(
-      padding: const EdgeInsets.all(10),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Align(
-              alignment: Alignment.topCenter,
-              child: _Thumbnail(look: look, progress: progress),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(0, 3, 4, 3),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      look.name,
-                      style: text.titleLarge?.copyWith(fontSize: 19),
-                    ),
-                    if (look.description.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        look.description,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium?.copyWith(
-                          fontSize: 13,
-                          height: 1.4,
-                          color: GlowColors.inkFaint,
-                        ),
+    // The name is measured against the room the picture leaves it, which
+    // the row of one height cannot tell it.
+    final content = LayoutBuilder(
+      builder: (context, constraints) => Padding(
+        padding: const EdgeInsets.all(_padding),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.topCenter,
+                child: _Thumbnail(look: look, progress: progress),
+              ),
+              const SizedBox(width: _gap),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    0,
+                    3,
+                    _textEnd,
+                    3,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      WholeWordsText(
+                        look.name,
+                        style: text.titleLarge?.copyWith(fontSize: 19),
+                        width: constraints.maxWidth -
+                            2 * _padding -
+                            _Thumbnail.size.width -
+                            _gap -
+                            _textEnd,
                       ),
+                      if (look.description.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          look.description,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyMedium?.copyWith(
+                            fontSize: 13,
+                            height: 1.4,
+                            color: GlowColors.inkFaint,
+                          ),
+                        ),
+                      ],
+                      // The facts sit at the bottom of the row, at least 8
+                      // under the description.
+                      const SizedBox(height: 8),
+                      const Spacer(),
+                      Text(lookFacts(s, look), style: text.labelMedium),
+                      const SizedBox(height: 3),
+                      _ReadinessLine(missing: missing),
                     ],
-                    // The facts sit at the bottom of the row, at least 8
-                    // under the description.
-                    const SizedBox(height: 8),
-                    const Spacer(),
-                    Text(lookFacts(s, look), style: text.labelMedium),
-                    const SizedBox(height: 3),
-                    _ReadinessLine(missing: missing),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -339,6 +363,8 @@ class _LookRow extends StatelessWidget {
 class _Thumbnail extends StatelessWidget {
   const _Thumbnail({required this.look, this.progress});
 
+  static const size = Size(104, 124);
+
   final Look look;
   final LookProgress? progress;
 
@@ -348,9 +374,8 @@ class _Thumbnail extends StatelessWidget {
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
-      child: SizedBox(
-        width: 104,
-        height: 124,
+      child: SizedBox.fromSize(
+        size: size,
         child: Stack(
           fit: StackFit.expand,
           children: [

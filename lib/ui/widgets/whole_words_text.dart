@@ -10,15 +10,13 @@ import 'text_measure.dart';
 /// with the largest text on a narrow phone. It shrinks only as far as that
 /// word needs and never below the normal size, and its lines still break
 /// between words.
-///
-/// It finds its room with a [LayoutBuilder], so it cannot go where a parent
-/// asks for its intrinsic size, as in an [IntrinsicHeight].
 class WholeWordsText extends StatelessWidget {
   const WholeWordsText(
     String this.data, {
     super.key,
     this.style,
     this.textAlign,
+    this.width,
   }) : span = null;
 
   /// Text in more than one style. Its words are measured in [style], so
@@ -28,6 +26,7 @@ class WholeWordsText extends StatelessWidget {
     super.key,
     this.style,
     this.textAlign,
+    this.width,
   }) : data = null;
 
   final String? data;
@@ -35,27 +34,37 @@ class WholeWordsText extends StatelessWidget {
   final TextStyle? style;
   final TextAlign? textAlign;
 
+  /// The room the text gets, when its parent knows it. Without it the text
+  /// finds its room with a [LayoutBuilder], which cannot go where a parent
+  /// asks for its intrinsic size: a card in a row of cards of one height
+  /// ([IntrinsicHeight]) passes its width here instead.
+  final double? width;
+
   @override
   Widget build(BuildContext context) {
+    final width = this.width;
+    if (width != null) return _text(_scalerFor(context, width));
     return LayoutBuilder(
-      builder: (context, constraints) {
-        final textScaler = _scalerFor(context, constraints.maxWidth);
-        final span = this.span;
-        return span == null
-            ? Text(
-                data!,
-                style: style,
-                textAlign: textAlign,
-                textScaler: textScaler,
-              )
-            : Text.rich(
-                span,
-                style: style,
-                textAlign: textAlign,
-                textScaler: textScaler,
-              );
-      },
+      builder: (context, constraints) =>
+          _text(_scalerFor(context, constraints.maxWidth)),
     );
+  }
+
+  Widget _text(TextScaler textScaler) {
+    final span = this.span;
+    return span == null
+        ? Text(
+            data!,
+            style: style,
+            textAlign: textAlign,
+            textScaler: textScaler,
+          )
+        : Text.rich(
+            span,
+            style: style,
+            textAlign: textAlign,
+            textScaler: textScaler,
+          );
   }
 
   /// The screen's text scaler, or a smaller one under which the widest word

@@ -14,6 +14,7 @@ import '../../theme/system_bars.dart';
 import '../../widgets/eye_close_up.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/glow_nav_bar.dart';
+import '../../widgets/whole_words_text.dart';
 
 /// Eyeliner for the user's eyes: a close-up of the eye wearing a style,
 /// with numbered pins where the two tips apply; the six eye shapes to
@@ -1121,7 +1122,7 @@ class _ProportionCard extends StatelessWidget {
                   Expanded(
                     child: Semantics(
                       header: true,
-                      child: Text(
+                      child: WholeWordsText(
                         s.eyeGuide.proportionTitle,
                         style: text.titleMedium?.copyWith(fontSize: 15),
                       ),

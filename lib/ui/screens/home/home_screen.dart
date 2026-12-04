@@ -419,7 +419,7 @@ class _SectionHeader extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(title, style: text.titleLarge),
+            child: WholeWordsText(title, style: text.titleLarge),
           ),
         ),
         // Shifted by its own padding, so the label lines up with the right
@@ -454,36 +454,48 @@ class _LookGrid extends StatelessWidget {
   final List<UserProduct> products;
   final ValueChanged<Look>? onOpenLook;
 
+  static const _gap = 10.0;
+
   @override
   Widget build(BuildContext context) {
     final onOpenLook = this.onOpenLook;
 
-    Widget card(Look look) => _LookCard(
-          look: look,
-          missing: missingCategories(look, products),
-          onTap: onOpenLook == null ? null : () => onOpenLook(look),
-        );
+    // The cards' names are measured against the card's width, which the
+    // rows of one height cannot tell them.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final nameWidth = (constraints.maxWidth - _gap) / 2 -
+            _LookCard.padding.horizontal;
 
-    return Column(
-      children: [
-        for (var i = 0; i < looks.length; i += 2) ...[
-          if (i > 0) const SizedBox(height: 10),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: card(looks[i])),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: i + 1 < looks.length
-                      ? card(looks[i + 1])
-                      : const SizedBox.shrink(),
+        Widget card(Look look) => _LookCard(
+              look: look,
+              missing: missingCategories(look, products),
+              nameWidth: nameWidth,
+              onTap: onOpenLook == null ? null : () => onOpenLook(look),
+            );
+
+        return Column(
+          children: [
+            for (var i = 0; i < looks.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: _gap),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: card(looks[i])),
+                    const SizedBox(width: _gap),
+                    Expanded(
+                      child: i + 1 < looks.length
+                          ? card(looks[i + 1])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        ],
-      ],
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -491,12 +503,24 @@ class _LookGrid extends StatelessWidget {
 /// A look: the face wearing it, whether the user's products are enough,
 /// its name and how long it takes.
 class _LookCard extends StatelessWidget {
-  const _LookCard({required this.look, required this.missing, this.onTap});
+  const _LookCard({
+    required this.look,
+    required this.missing,
+    required this.nameWidth,
+    this.onTap,
+  });
+
+  /// Around the name and facts under the picture.
+  static const padding = EdgeInsets.fromLTRB(12, 10, 12, 12);
 
   final Look look;
 
   /// Categories the user owns nothing in.
   final List<ProductCategory> missing;
+
+  /// The room the look's name has, so a long word in it shrinks rather
+  /// than breaks with large text.
+  final double nameWidth;
 
   final VoidCallback? onTap;
 
@@ -544,11 +568,15 @@ class _LookCard extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  padding: padding,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(look.name, style: text.titleMedium),
+                      WholeWordsText(
+                        look.name,
+                        style: text.titleMedium,
+                        width: nameWidth,
+                      ),
                       const SizedBox(height: 2),
                       Text(lookFacts(s, look), style: text.labelMedium),
                     ],
