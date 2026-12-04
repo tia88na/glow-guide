@@ -17,23 +17,36 @@ import 'trait_picker_sheet.dart';
 
 /// Shown after the face scan: what the scan found, a way to correct each
 /// trait, and two tips for this face. Design A ("Editoryal") on the canvas.
+///
+/// After "Yüzünü kur" it shows the traits picked there, with
+/// [pickedByHand].
 class ScanResultScreen extends StatefulWidget {
   const ScanResultScreen({
     super.key,
     required this.profile,
+    this.pickedByHand = false,
     this.preview,
     this.onRescan,
     this.onContinue,
   });
 
-  /// What the scan found. The user can correct each trait here.
+  /// What the scan found, or what was picked by hand. The user can correct
+  /// each trait here.
   final FaceProfile profile;
+
+  /// The traits were picked by hand on "Yüzünü kur", not found by a scan.
+  /// The page then does not speak of a scan: no "Tarama tamamlandı", a
+  /// title of its own, and "Yüzünü tara" in place of "Tekrar tara". At the
+  /// top is the drawn face with the traits as they stand, in place of
+  /// [preview].
+  final bool pickedByHand;
 
   /// Picture at the top. The camera side can pass the captured frame with
   /// its landmarks here; until then a drawn face stands in.
   final Widget? preview;
 
-  /// "Tekrar tara". The button is disabled while this is null.
+  /// "Tekrar tara", or "Yüzünü tara" with [pickedByHand]. The button is
+  /// disabled while this is null.
   final VoidCallback? onRescan;
 
   /// "Devam et", with the profile as the user left it.
@@ -61,6 +74,22 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     final profile = _profile;
     final advice = adviceFor(s, profile);
     final onContinue = widget.onContinue;
+    final byHand = widget.pickedByHand;
+    final picture = byHand
+        ? MannequinFace(
+            faceShape: profile.faceShape,
+            eyeShape: profile.eyeShape,
+            skinType: profile.skinType,
+            undertone: profile.undertone,
+            earrings: true,
+            semanticLabel: s.faceBuilder.preview([
+              profile.faceShape.phrase(s),
+              profile.eyeShape.phrase(s),
+              profile.skinType.phrase(s),
+              profile.undertone.phrase(s),
+            ]),
+          )
+        : widget.preview ?? const MannequinFace(showScan: true);
 
     final tiles = [
       _traitTile<FaceShape>(
@@ -107,15 +136,21 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Hero(preview: widget.preview),
+                    _Hero(picture: picture, scanDone: !byHand),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(s.scan.title, style: text.headlineMedium),
+                          Text(
+                            byHand ? s.scan.pickedTitle : s.scan.title,
+                            style: text.headlineMedium,
+                          ),
                           const SizedBox(height: 4),
-                          Text(s.scan.correctHint, style: text.bodyLarge),
+                          Text(
+                            byHand ? s.scan.pickedHint : s.scan.correctHint,
+                            style: text.bodyLarge,
+                          ),
                           const SizedBox(height: 16),
                           _TileGrid(tiles: tiles),
                           const SizedBox(height: 16),
@@ -133,6 +168,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
               ),
             ),
             _BottomBar(
+              rescanLabel: byHand ? s.scan.scanFace : s.scan.rescan,
+              rescanIcon:
+                  byHand ? GlowIconShape.scanFace : GlowIconShape.refresh,
               onRescan: widget.onRescan,
               onContinue: onContinue == null ? null : () => onContinue(_profile),
             ),
@@ -171,9 +209,12 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({this.preview});
+  const _Hero({required this.picture, required this.scanDone});
 
-  final Widget? preview;
+  final Widget picture;
+
+  /// Puts "Tarama tamamlandı" over the picture.
+  final bool scanDone;
 
   @override
   Widget build(BuildContext context) {
@@ -188,12 +229,13 @@ class _Hero extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            preview ?? const MannequinFace(showScan: true),
-            Positioned(
-              left: 20,
-              top: media.padding.top + 10,
-              child: const _ScanDoneChip(),
-            ),
+            picture,
+            if (scanDone)
+              Positioned(
+                left: 20,
+                top: media.padding.top + 10,
+                child: const _ScanDoneChip(),
+              ),
           ],
         ),
       ),
@@ -430,7 +472,16 @@ class _AdviceCard extends StatelessWidget {
 }
 
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.onRescan, required this.onContinue});
+  const _BottomBar({
+    required this.rescanLabel,
+    required this.rescanIcon,
+    required this.onRescan,
+    required this.onContinue,
+  });
+
+  /// "Tekrar tara" or "Yüzünü tara", and its icon.
+  final String rescanLabel;
+  final GlowIconShape rescanIcon;
 
   final VoidCallback? onRescan;
   final VoidCallback? onContinue;
@@ -442,19 +493,13 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = GlowStrings.of(context);
-    final rescanLabel = s.scan.rescan;
-    final continueLabel = s.scan.continueLabel;
+    final continueLabel = GlowStrings.of(context).scan.continueLabel;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     const padding = EdgeInsets.symmetric(horizontal: _padding);
     final rescan = OutlinedButton(
       onPressed: onRescan,
       style: OutlinedButton.styleFrom(padding: padding),
-      child: _ButtonLabel(
-        rescanLabel,
-        GlowIconShape.refresh,
-        iconFirst: true,
-      ),
+      child: _ButtonLabel(rescanLabel, rescanIcon, iconFirst: true),
     );
     final next = FilledButton(
       onPressed: onContinue,

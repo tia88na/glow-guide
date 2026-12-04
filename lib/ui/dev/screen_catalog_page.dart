@@ -357,17 +357,19 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
       builder: (routeContext) => FaceBuilderScreen(
         found: found,
         onDone: (profile) => Navigator.of(routeContext)
-            .pushReplacement(_resultRoute(profile)),
+            .pushReplacement(_resultRoute(profile, pickedByHand: true)),
       ),
     );
   }
 
-  /// The scan result for [profile]: "Tekrar tara" scans again in its
-  /// place, "Devam et" goes on to the home screen.
-  Route<void> _resultRoute(FaceProfile profile) {
+  /// The scan result for [profile]: "Tekrar tara" ("Yüzünü tara" when
+  /// [pickedByHand]) scans in its place, "Devam et" goes on to the home
+  /// screen.
+  Route<void> _resultRoute(FaceProfile profile, {bool pickedByHand = false}) {
     return MaterialPageRoute<void>(
       builder: (routeContext) => ScanResultScreen(
         profile: profile,
+        pickedByHand: pickedByHand,
         onRescan: () =>
             Navigator.of(routeContext).pushReplacement(_scanRoute()),
         onContinue: (_) {

@@ -13,6 +13,13 @@ abstract class ScanStrings {
   /// Under the title: the traits below can be corrected.
   String get correctHint;
 
+  /// [title] when the traits were picked by hand on "Yüzünü kur", not
+  /// found by a scan: "Yüzün hazır" / "Here’s your face".
+  String get pickedTitle;
+
+  /// [correctHint] when the traits were picked by hand.
+  String get pickedHint;
+
   // The four traits, on their tiles and as the title of the list that
   // corrects one.
   String get faceShape;
@@ -45,6 +52,10 @@ abstract class ScanStrings {
   String get rescan;
   String get continueLabel;
 
+  /// [rescan] when the traits were picked by hand: there was no scan to do
+  /// again.
+  String get scanFace;
+
   /// Under the trait picker's title.
   String get pickerHint;
 }
@@ -58,6 +69,10 @@ class ScanStringsTr extends ScanStrings {
   String get title => 'Yüzünü tanıdım';
   @override
   String get correctHint => 'Yanlış bir şey varsa dokunup değiştir.';
+  @override
+  String get pickedTitle => 'Yüzün hazır';
+  @override
+  String get pickedHint => 'Değiştirmek istediğine dokun.';
   @override
   String get faceShape => 'Yüz şekli';
   @override
@@ -123,6 +138,8 @@ class ScanStringsTr extends ScanStrings {
   @override
   String get continueLabel => 'Devam et';
   @override
+  String get scanFace => 'Yüzünü tara';
+  @override
   String get pickerHint => 'Sana en yakın olanı seç.';
 }
 
@@ -135,6 +152,10 @@ class ScanStringsEn extends ScanStrings {
   String get title => 'Here’s what I found';
   @override
   String get correctHint => 'If anything’s off, tap to change it.';
+  @override
+  String get pickedTitle => 'Here’s your face';
+  @override
+  String get pickedHint => 'Tap any of them to change it.';
   @override
   String get faceShape => 'Face shape';
   @override
@@ -204,6 +225,8 @@ class ScanStringsEn extends ScanStrings {
   String get rescan => 'Scan again';
   @override
   String get continueLabel => 'Continue';
+  @override
+  String get scanFace => 'Scan your face';
   @override
   String get pickerHint => 'Pick the closest match.';
 }
