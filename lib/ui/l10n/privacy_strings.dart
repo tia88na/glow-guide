@@ -1,3 +1,5 @@
+import 'glow_strings.dart' show nbsp;
+
 /// Text of the "Verilerin" page (what the app keeps on the phone, with a
 /// way to delete it), its delete sheets, the privacy page and the page
 /// about the tips.
@@ -36,6 +38,15 @@ abstract class PrivacyStrings {
   /// In place of [progressValue] when no look is halfway.
   String get noProgress;
 
+  /// What the user did: the history.
+  String get history;
+
+  /// Under it: "3 görünüm · 5 kez" / "3 looks · 5 times".
+  String historyValue(int looks, int times);
+
+  /// In place of [historyValue] when the user has done no look yet.
+  String get noHistory;
+
   /// The button at the end of a row.
   String get delete;
 
@@ -44,6 +55,7 @@ abstract class PrivacyStrings {
   String get deleteFaceSpoken;
   String get deleteProductsSpoken;
   String get deleteProgressSpoken;
+  String get deleteHistorySpoken;
 
   /// Heading over what the app never keeps.
   String get neverKept;
@@ -87,6 +99,9 @@ abstract class PrivacyStrings {
   /// you reached in Clean Girl is forgotten; the look itself stays."
   String deleteProgressText(String look);
 
+  String get deleteHistoryTitle;
+  String get deleteHistoryText;
+
   /// The last sentence of each sheet.
   String get cannotUndo;
 
@@ -97,8 +112,9 @@ abstract class PrivacyStrings {
   String get faceDeleted;
   String get productsDeleted;
   String get progressDeleted;
+  String get historyDeleted;
 
-  // The privacy page: a lead, then five topics with a title and a line.
+  // The privacy page: a lead, then six topics with a title and a line.
 
   String get privacyTitle;
   String get privacyLead;
@@ -108,6 +124,8 @@ abstract class PrivacyStrings {
   String get faceTopicText;
   String get productsTopic;
   String get productsTopicText;
+  String get historyTopic;
+  String get historyTopicText;
   String get accountTopic;
   String get accountTopicText;
   String get trackingTopic;
@@ -154,6 +172,13 @@ class PrivacyStringsTr extends PrivacyStrings {
   @override
   String get noProgress => 'Yarım kalan görünüm yok';
   @override
+  String get history => 'Yaptıkların';
+  @override
+  String historyValue(int looks, int times) =>
+      '$looks${nbsp}görünüm · $times${nbsp}kez';
+  @override
+  String get noHistory => 'Henüz yok';
+  @override
   String get delete => 'Sil';
   @override
   String get deleteFaceSpoken => 'Yüz profilini sil';
@@ -161,6 +186,8 @@ class PrivacyStringsTr extends PrivacyStrings {
   String get deleteProductsSpoken => 'Ürünlerini sil';
   @override
   String get deleteProgressSpoken => 'Kaldığın yeri sil';
+  @override
+  String get deleteHistorySpoken => 'Yaptıklarını sil';
   @override
   String get neverKept => 'Hiç tutulmayanlar';
   @override
@@ -185,9 +212,9 @@ class PrivacyStringsTr extends PrivacyStrings {
   String get deleteAllTitle => 'Tüm verilerin silinsin mi?';
   @override
   String deleteAllText(int products) => products == 0
-      ? 'Yüz profilin ve kaldığın yer bu telefondan silinir.'
-      : 'Yüz profilin, $products ürünün ve kaldığın yer bu telefondan '
-          'silinir.';
+      ? 'Yüz profilin, kaldığın yer ve yaptıkların bu telefondan silinir.'
+      : 'Yüz profilin, $products$nbspürünün, kaldığın yer ve yaptıkların bu '
+          'telefondan silinir.';
   @override
   String get deleteAllAfter =>
       'Sonra uygulama ilk açılıştaki gibi baştan başlar.';
@@ -210,6 +237,11 @@ class PrivacyStringsTr extends PrivacyStrings {
       '$look görünümünde kaldığın adım unutulur; görünümün kendisi '
       'silinmez.';
   @override
+  String get deleteHistoryTitle => 'Yaptıkların silinsin mi?';
+  @override
+  String get deleteHistoryText => 'Hangi görünümü ne zaman ve kaç dakikada '
+      'yaptığın bu telefondan silinir; görünümler ve kaldığın yer silinmez.';
+  @override
   String get cannotUndo => 'Bu geri alınamaz.';
   @override
   String get cancel => 'Vazgeç';
@@ -219,6 +251,8 @@ class PrivacyStringsTr extends PrivacyStrings {
   String get productsDeleted => 'Ürünlerin silindi.';
   @override
   String get progressDeleted => 'Kaldığın yer silindi.';
+  @override
+  String get historyDeleted => 'Yaptıkların silindi.';
   @override
   String get privacyTitle => 'Gizlilik';
   @override
@@ -241,6 +275,11 @@ class PrivacyStringsTr extends PrivacyStrings {
   String get productsTopicText =>
       'Eklediğin ürünler de bu telefonda durur, bize gönderilmez.';
   @override
+  String get historyTopic => 'Yaptıkların';
+  @override
+  String get historyTopicText => 'Hangi görünümü ne zaman ve kaç dakikada '
+      'yaptığın da bu telefonda durur, bize gönderilmez. Fotoğraf tutulmaz.';
+  @override
   String get accountTopic => 'Hesap yok';
   @override
   String get accountTopicText =>
@@ -249,7 +288,7 @@ class PrivacyStringsTr extends PrivacyStrings {
   String get trackingTopic => 'Reklam ve izleme yok';
   @override
   String get trackingTopicText =>
-      'Uygulamada reklam yok; ne yaptığını izleyen bir araç da yok.';
+      'Uygulamada reklam yok; ne yaptığını bize bildiren bir araç da yok.';
   @override
   String get tipsTitle => 'Öneriler hakkında';
   @override
@@ -306,6 +345,19 @@ class PrivacyStringsEn extends PrivacyStrings {
   @override
   String get noProgress => 'No look in progress';
   @override
+  String get history => 'Your history';
+  @override
+  String historyValue(int looks, int times) => [
+        looks == 1 ? '1${nbsp}look' : '$looks${nbsp}looks',
+        switch (times) {
+          1 => 'once',
+          2 => 'twice',
+          _ => '$times${nbsp}times',
+        },
+      ].join(' · ');
+  @override
+  String get noHistory => 'Nothing yet';
+  @override
   String get delete => 'Delete';
   @override
   String get deleteFaceSpoken => 'Delete your face profile';
@@ -313,6 +365,8 @@ class PrivacyStringsEn extends PrivacyStrings {
   String get deleteProductsSpoken => 'Delete your products';
   @override
   String get deleteProgressSpoken => 'Delete where you left off';
+  @override
+  String get deleteHistorySpoken => 'Delete your history';
   @override
   String get neverKept => 'Never kept';
   @override
@@ -337,12 +391,12 @@ class PrivacyStringsEn extends PrivacyStrings {
   String get deleteAllTitle => 'Delete all your data?';
   @override
   String deleteAllText(int products) => switch (products) {
-        0 => 'Your face profile and where you left off are deleted from this '
-            'phone.',
-        1 => 'Your face profile, your product and where you left off are '
+        0 => 'Your face profile, where you left off and your history are '
             'deleted from this phone.',
-        _ => 'Your face profile, your $products products and where you left '
-            'off are deleted from this phone.',
+        1 => 'Your face profile, your product, where you left off and your '
+            'history are deleted from this phone.',
+        _ => 'Your face profile, your $products${nbsp}products, where you left '
+            'off and your history are deleted from this phone.',
       };
   @override
   String get deleteAllAfter =>
@@ -367,6 +421,12 @@ class PrivacyStringsEn extends PrivacyStrings {
   String deleteProgressText(String look) =>
       'The step you reached in $look is forgotten; the look itself stays.';
   @override
+  String get deleteHistoryTitle => 'Delete your history?';
+  @override
+  String get deleteHistoryText => 'When you did each look and how long it '
+      'took are deleted from this phone; the looks and where you left off '
+      'stay.';
+  @override
   String get cannotUndo => 'This can’t be undone.';
   @override
   String get cancel => 'Cancel';
@@ -376,6 +436,8 @@ class PrivacyStringsEn extends PrivacyStrings {
   String get productsDeleted => 'Products deleted.';
   @override
   String get progressDeleted => 'Progress forgotten.';
+  @override
+  String get historyDeleted => 'History deleted.';
   @override
   String get privacyTitle => 'Privacy';
   @override
@@ -398,6 +460,12 @@ class PrivacyStringsEn extends PrivacyStrings {
   String get productsTopicText =>
       'The products you add stay on this phone too, and aren’t sent to us.';
   @override
+  String get historyTopic => 'Your history';
+  @override
+  String get historyTopicText => 'When you did each look and how long it '
+      'took stay on this phone too, and aren’t sent to us. No photos are '
+      'kept.';
+  @override
   String get accountTopic => 'No account';
   @override
   String get accountTopicText =>
@@ -406,7 +474,7 @@ class PrivacyStringsEn extends PrivacyStrings {
   String get trackingTopic => 'No ads, no tracking';
   @override
   String get trackingTopicText => 'There are no ads in the app, and nothing '
-      'that tracks what you do.';
+      'that reports what you do to us.';
   @override
   String get tipsTitle => 'About the tips';
   @override

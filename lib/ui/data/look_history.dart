@@ -134,19 +134,26 @@ class LookRecord {
           if (session.finished) session,
       ];
 
+  /// Of [finished], those on the user's face: the times that say how long
+  /// the look takes the user. A time watched on the drawn face says only
+  /// how long they watched it.
+  List<LookSession> get timed => [
+        for (final session in finished)
+          if (session.onFace) session,
+      ];
+
   LookSession get first => sessions.first;
   LookSession get last => sessions.last;
 
   /// Of [sessions], those on the user's face.
   int get onFace => sessions.where((session) => session.onFace).length;
 
-  /// How many minutes longer the last finished time took than the first:
-  /// below zero when it was shorter; null with fewer than two finished
-  /// times.
+  /// How many minutes longer the last of the [timed] times took than the
+  /// first: below zero when it was shorter; null with fewer than two.
   int? get change {
-    final finished = this.finished;
-    if (finished.length < 2) return null;
-    return finished.last.minutes - finished.first.minutes;
+    final timed = this.timed;
+    if (timed.length < 2) return null;
+    return timed.last.minutes - timed.first.minutes;
   }
 }
 
@@ -164,12 +171,15 @@ List<LookRecord> lookRecords(List<Look> looks, List<LookSession> sessions) {
   return records;
 }
 
-/// [run] of [look], finished [at], as the history keeps it: the steps the
-/// user did with their time, the others null. The step screen does not
-/// time each step yet, so on the user's face the time on it is shared out
-/// by the steps' estimates, and on the mannequin each step counts its
-/// estimate. When the run went on from [before], a time left halfway, the
-/// steps done then keep their time.
+/// [run] of [look], finished or left halfway [at], as the history keeps
+/// it: each step the user did with the time it took, the steps skipped
+/// null, up to the step they stopped at for a run left halfway. When the
+/// run went on from [before], a time left halfway, the steps done then
+/// keep their time.
+///
+/// A step the run has no time for counts its estimate. A run with no time
+/// for any step, from before the step screen timed each one, shares its
+/// time on the face out by the steps' estimates.
 LookSession sessionFromRun(
   Look look,
   LookRun run,
@@ -181,26 +191,36 @@ LookSession sessionFromRun(
     return seconds != null && index < seconds.length ? seconds[index] : null;
   }
 
+  final reached = math.min(run.reached ?? look.steps.length, look.steps.length);
   int estimate(int index) => look.steps[index].estimatedSeconds ?? 60;
   final fresh = [
     for (final index in run.done)
-      if (earlier(index) == null) index,
+      if (index < reached && earlier(index) == null) index,
   ];
   final estimated = fresh.fold(0, (sum, index) => sum + estimate(index));
-  int seconds(int index) => run.onFace && estimated > 0
-      ? math.max(
-          1,
-          (run.onFaceTime.inSeconds * estimate(index) / estimated).round(),
-        )
-      : estimate(index);
+  final shareFaceTime = run.stepTimes.isEmpty && run.onFace && estimated > 0;
+  int seconds(int index) {
+    final measured = run.stepTimes[index];
+    if (measured != null) {
+      return math.max(1, (measured.inMilliseconds / 1000).round());
+    }
+    if (shareFaceTime) {
+      return math.max(
+        1,
+        (run.onFaceTime.inSeconds * estimate(index) / estimated).round(),
+      );
+    }
+    return estimate(index);
+  }
 
   return LookSession(
     lookId: look.id,
     at: at,
     stepSeconds: [
-      for (var index = 0; index < look.steps.length; index++)
+      for (var index = 0; index < reached; index++)
         earlier(index) ?? (run.done.contains(index) ? seconds(index) : null),
     ],
     onFace: run.onFace || (before?.onFace ?? false),
+    finished: run.finished,
   );
 }

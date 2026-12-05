@@ -34,6 +34,14 @@ abstract class HistoryStrings {
 
   String get today;
 
+  /// The time of day, under a time on the chart done the same day as the
+  /// one before it: "21:40"; "9:40 PM" in English on a phone set to twelve
+  /// hours, when [use24] is false.
+  String clock(DateTime time, {required bool use24});
+
+  /// [day] with [clock], as a screen reader says them: "Bugün saat 21:40".
+  String dayAtClock(String day, String clock);
+
   // The list of looks.
 
   String get looksTitle;
@@ -163,6 +171,11 @@ class HistoryStringsTr extends HistoryStrings {
   String longDate(DateTime date) => '${date.day} ${_months[date.month - 1]}';
   @override
   String get today => 'Bugün';
+  @override
+  String clock(DateTime time, {required bool use24}) =>
+      '${_twoDigits(time.hour)}:${_twoDigits(time.minute)}';
+  @override
+  String dayAtClock(String day, String clock) => '$day saat $clock';
 
   @override
   String get looksTitle => 'Görünümlerin';
@@ -219,8 +232,8 @@ class HistoryStringsTr extends HistoryStrings {
   @override
   String chartSpoken(List<(String, int)> points, int? suggested) => [
         'Süre: ${[
-          for (final (date, minutes) in points) '$date $minutes dakika',
-        ].join(', ')}',
+          for (final (date, minutes) in points) '$date, $minutes dakika',
+        ].join('; ')}',
         if (suggested != null) 'önerilen $suggested dakika',
       ].join('; ');
 
@@ -333,6 +346,16 @@ class HistoryStringsEn extends HistoryStrings {
   String longDate(DateTime date) => '${_months[date.month - 1]} ${date.day}';
   @override
   String get today => 'Today';
+  @override
+  String clock(DateTime time, {required bool use24}) {
+    final minutes = _twoDigits(time.minute);
+    if (use24) return '${_twoDigits(time.hour)}:$minutes';
+    final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
+    return '$hour:$minutes$nbsp${time.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  @override
+  String dayAtClock(String day, String clock) => '$day at $clock';
 
   @override
   String get looksTitle => 'Your looks';
@@ -437,3 +460,6 @@ class HistoryStringsEn extends HistoryStrings {
   String get empty => 'You haven’t done a look yet. Finish one and it '
       'shows here: when you did it and how long it took.';
 }
+
+/// [value] with a nought in front when it has one digit: "09".
+String _twoDigits(int value) => value.toString().padLeft(2, '0');

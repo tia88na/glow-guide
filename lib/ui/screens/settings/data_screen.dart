@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../models/look.dart';
 import '../../data/labels.dart';
+import '../../data/look_history.dart';
 import '../../data/look_progress.dart';
 import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
@@ -33,9 +34,11 @@ class DataScreen extends StatefulWidget {
     this.profile,
     this.productCount = 0,
     this.progress,
+    this.history = const [],
     this.onDeleteProfile,
     this.onDeleteProducts,
     this.onDeleteProgress,
+    this.onDeleteHistory,
     this.onDeleteAll,
     this.appVersion,
   });
@@ -49,9 +52,13 @@ class DataScreen extends StatefulWidget {
   /// The look the user left halfway; null when there is none.
   final LookProgress? progress;
 
+  /// Every time the user did a look: the history.
+  final List<LookSession> history;
+
   final VoidCallback? onDeleteProfile;
   final VoidCallback? onDeleteProducts;
   final VoidCallback? onDeleteProgress;
+  final VoidCallback? onDeleteHistory;
 
   /// "Hepsini sil": the caller deletes everything and starts the app over
   /// from its first screen. The button is disabled while this is null.
@@ -68,10 +75,12 @@ class _DataScreenState extends State<DataScreen> {
   bool _profileGone = false;
   bool _productsGone = false;
   bool _progressGone = false;
+  bool _historyGone = false;
 
   FaceProfile? get _profile => _profileGone ? null : widget.profile;
   int get _productCount => _productsGone ? 0 : widget.productCount;
   LookProgress? get _progress => _progressGone ? null : widget.progress;
+  List<LookSession> get _history => _historyGone ? const [] : widget.history;
 
   /// Asks on a sheet whether to delete; true once the user confirms.
   Future<bool> _confirm({
@@ -155,6 +164,19 @@ class _DataScreenState extends State<DataScreen> {
     _deleted(s.progressDeleted);
   }
 
+  Future<void> _deleteHistory() async {
+    final s = GlowStrings.of(context).privacy;
+    final yes = await _confirm(
+      title: s.deleteHistoryTitle,
+      lines: ['${s.deleteHistoryText} ${s.cannotUndo}'],
+      button: s.delete,
+    );
+    if (!yes || !mounted) return;
+    widget.onDeleteHistory?.call();
+    setState(() => _historyGone = true);
+    _deleted(s.historyDeleted);
+  }
+
   Future<void> _deleteAll() async {
     final s = GlowStrings.of(context).privacy;
     final yes = await _confirm(
@@ -177,6 +199,7 @@ class _DataScreenState extends State<DataScreen> {
     final profile = _profile;
     final progress = _progress;
     final productCount = _productCount;
+    final history = _history;
     final appVersion = widget.appVersion;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -256,6 +279,23 @@ class _DataScreenState extends State<DataScreen> {
                           : _DeleteButton(
                               spoken: p.deleteProgressSpoken,
                               onPressed: () => _deleteProgress(progress),
+                            ),
+                      trailingWidth: _DeleteButton.width(context),
+                    ),
+                    SettingsRow(
+                      leading: const SettingsTile.icon(GlowIconShape.calendar),
+                      title: p.history,
+                      subtitle: history.isEmpty
+                          ? p.noHistory
+                          : p.historyValue(
+                              {for (final time in history) time.lookId}.length,
+                              history.length,
+                            ),
+                      trailing: history.isEmpty
+                          ? null
+                          : _DeleteButton(
+                              spoken: p.deleteHistorySpoken,
+                              onPressed: _deleteHistory,
                             ),
                       trailingWidth: _DeleteButton.width(context),
                     ),

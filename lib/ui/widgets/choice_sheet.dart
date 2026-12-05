@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/glow_colors.dart';
 import 'glow_line_icon.dart';
+import 'whole_words_text.dart';
 
 /// Opens a [ChoiceSheet] made by [builder] and returns what the button the
 /// user pressed closed it with; null when the sheet is closed without one.
@@ -23,6 +24,7 @@ Future<T?> showChoiceSheet<T>({
 /// White bottom sheet that puts one question to the user: a tile with an
 /// icon, a title, what the choice means, and the buttons under it, the main
 /// one first. The camera permission and every delete confirmation are one.
+/// The title comes out smaller rather than cut a long word in two.
 class ChoiceSheet extends StatelessWidget {
   const ChoiceSheet({
     super.key,
@@ -82,7 +84,7 @@ class ChoiceSheet extends StatelessWidget {
                   const SizedBox(height: 14),
                   Semantics(
                     header: true,
-                    child: Text(
+                    child: WholeWordsText(
                       title,
                       style: text.titleLarge?.copyWith(
                         fontSize: 26,

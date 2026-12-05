@@ -21,10 +21,10 @@ import '../../widgets/text_measure.dart';
 import '../../widgets/whole_words_text.dart';
 
 /// One look in the history: how many times the user did it and since when,
-/// how long each time took against the time the look suggests, how the
-/// last time's steps went, and the product that would leave no step
-/// skipped; "Yine yap" at the bottom. Design B ("İlerleme") of Yaptıklarım
-/// on the canvas, a look's page.
+/// how long each time on their face took against the time the look
+/// suggests, how the last time's steps went, and the product that would
+/// leave no step skipped; "Yine yap" at the bottom. Design B ("İlerleme")
+/// of Yaptıklarım on the canvas, a look's page.
 class LookHistoryScreen extends StatelessWidget {
   const LookHistoryScreen({
     super.key,
@@ -61,7 +61,7 @@ class LookHistoryScreen extends StatelessWidget {
     final missing = missingCategories(look, products);
     final halfway = !record.last.finished && onContinue != null;
     final onAddProduct = this.onAddProduct;
-    final chart = record.finished.length >= 2;
+    final chart = record.timed.length >= 2;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: glowLightSystemBars,
@@ -180,8 +180,8 @@ class _Card extends StatelessWidget {
 TextStyle? _cardTitle(BuildContext context) =>
     Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15);
 
-/// How long the finished times took, the last few, on a line against the
-/// time the look suggests.
+/// How long the times finished on the user's face took, the last few, on a
+/// line against the time the look suggests.
 class _TimeCard extends StatelessWidget {
   const _TimeCard({required this.record, required this.now});
 
@@ -199,16 +199,34 @@ class _TimeCard extends StatelessWidget {
     final s = GlowStrings.of(context);
     final h = s.history;
     final text = Theme.of(context).textTheme;
-    final finished = record.finished;
-    final first = finished.first.minutes;
-    final last = finished.last.minutes;
+    final timed = record.timed;
+    final first = timed.first.minutes;
+    final last = timed.last.minutes;
     final suggested = estimatedMinutes(record.look);
     final today = dayOf(now);
+    final use24 = MediaQuery.alwaysUse24HourFormatOf(context);
     String date(DateTime at, {bool spoken = false}) => dayOf(at) == today
         ? h.today
         : spoken
             ? h.longDate(at)
             : h.shortDate(at);
+    // Under a time on the same day as the one before it, its time of day
+    // in place of the day again.
+    List<String> dates(List<LookSession> times) => [
+          for (final (index, time) in times.indexed)
+            index > 0 && dayOf(times[index - 1].at) == dayOf(time.at)
+                ? h.clock(time.at, use24: use24)
+                : date(time.at),
+        ];
+    // A screen reader hears the time of day of each time on a day with
+    // more than one.
+    String spokenDate(List<LookSession> times, LookSession time) {
+      final day = date(time.at, spoken: true);
+      final sameDay = times.where((other) => dayOf(other.at) == dayOf(time.at));
+      return sameDay.length > 1
+          ? h.dayAtClock(day, h.clock(time.at, use24: use24))
+          : day;
+    }
     // The chart's words grow with the text size only so far, and the
     // chart grows with them.
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
@@ -261,33 +279,44 @@ class _TimeCard extends StatelessWidget {
           const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) {
-              // The last times whose dates and minutes fit side by side,
-              // each clear of the next.
+              // The most of the last times whose dates and minutes fit side
+              // by side, each clear of the next; two at least.
               double width(String words, TextStyle? style) =>
                   lineWidth(context, words, style, textScaler: scaler);
-              final latest = finished
-                  .skip(math.max(0, finished.length - _points))
+              final latest = timed
+                  .skip(math.max(0, timed.length - _points))
                   .toList();
-              final widest = latest
-                  .map((session) => math.max(
-                        width(date(session.at), dateStyle),
-                        width(s.minutesShort(session.minutes), valueStyle),
-                      ))
-                  .reduce(math.max);
               final top = _TimeChartPainter.topFor(
                 [for (final session in latest) session.minutes],
                 suggested,
               );
               final axis = width('$top', axisStyle) + 8;
-              final room = constraints.maxWidth - axis - 12 - widest;
-              final fit = math.max(2, (room / (widest + 8)).floor() + 1);
-              final shown = latest.skip(math.max(0, latest.length - fit));
+              bool fits(List<LookSession> times) {
+                final labels = dates(times);
+                final widest = [
+                  for (final (index, time) in times.indexed) ...[
+                    width(labels[index], dateStyle),
+                    width(s.minutesShort(time.minutes), valueStyle),
+                  ],
+                ].reduce(math.max);
+                final room = constraints.maxWidth - axis - 12 - widest;
+                return times.length <= (room / (widest + 8)).floor() + 1;
+              }
+
+              var shown = latest.sublist(latest.length - 2);
+              for (var count = latest.length; count > 2; count--) {
+                final times = latest.sublist(latest.length - count);
+                if (fits(times)) {
+                  shown = times;
+                  break;
+                }
+              }
 
               return Semantics(
                 label: h.chartSpoken(
                   [
                     for (final session in shown)
-                      (date(session.at, spoken: true), session.minutes),
+                      (spokenDate(shown, session), session.minutes),
                   ],
                   suggested,
                 ),
@@ -296,7 +325,7 @@ class _TimeCard extends StatelessWidget {
                   height: _height + (grow - 1) * 50,
                   child: CustomPaint(
                     painter: _TimeChartPainter(
-                      dates: [for (final session in shown) date(session.at)],
+                      dates: dates(shown),
                       minutes: [
                         for (final session in shown) session.minutes,
                       ],

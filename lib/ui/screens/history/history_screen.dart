@@ -508,8 +508,8 @@ class _Row extends StatelessWidget {
 }
 
 /// A look the user did: how many times and how long, with a line of the
-/// times getting shorter; or, when they left it halfway, how far they got
-/// and "Devam et".
+/// times on their face getting shorter; or, when they left it halfway, how
+/// far they got and "Devam et".
 class _RecordRow extends StatelessWidget {
   const _RecordRow({required this.record, this.onTap, this.onContinue});
 
@@ -526,6 +526,8 @@ class _RecordRow extends StatelessWidget {
     final look = record.look;
     final last = record.last;
     final finished = record.finished;
+    // Minutes compare only between times on the user's face.
+    final timed = record.timed;
     final change = record.change;
 
     if (!last.finished) {
@@ -558,8 +560,8 @@ class _RecordRow extends StatelessWidget {
     }
 
     if (change != null) {
-      final first = finished.first.minutes;
-      final latest = finished.last.minutes;
+      final first = timed.first.minutes;
+      final latest = timed.last.minutes;
       final shorter = change < 0;
       final style = text.labelMedium?.copyWith(
         fontSize: 12,
@@ -578,8 +580,8 @@ class _RecordRow extends StatelessWidget {
           children: [
             _Spark(
               minutes: [
-                for (final session in finished.skip(
-                  math.max(0, finished.length - _Spark.points),
+                for (final session in timed.skip(
+                  math.max(0, timed.length - _Spark.points),
                 ))
                   session.minutes,
               ],
@@ -597,7 +599,9 @@ class _RecordRow extends StatelessWidget {
       );
     }
 
-    final session = last;
+    // The last time on the user's face; the last time for a look only
+    // watched on the drawn face.
+    final session = timed.isEmpty ? last : timed.last;
     final all = session.done == look.stepCount;
     final chip = _Chip(
       '${session.done}/${look.stepCount}',

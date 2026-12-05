@@ -47,6 +47,7 @@ class StepScreen extends StatefulWidget {
     this.startOnFace = false,
     this.onProgress,
     this.onFinished,
+    this.onStopped,
     this.cameraView = stepCameraView,
   });
 
@@ -77,6 +78,11 @@ class StepScreen extends StatefulWidget {
   /// look in its place; while this is null the screen closes itself.
   final ValueChanged<LookRun>? onFinished;
 
+  /// The user left before the last step, having got further than where
+  /// the screen opened: how far the run went ([LookRun.reached]), with the
+  /// steps finished and their times. Not called when they got no further.
+  final ValueChanged<LookRun>? onStopped;
+
   /// What the mirror shows while the user applies the step.
   final StepCameraBuilder cameraView;
 
@@ -103,9 +109,21 @@ class _StepScreenState extends State<StepScreen>
   /// Whether the mirror shows the user's face rather than the drawn one.
   late bool _onFace = widget.startOnFace && _doable.isNotEmpty;
 
-  /// Runs while the mirror shows the user's face: how long the look took
-  /// on it.
-  final Stopwatch _onFaceClock = Stopwatch();
+  /// How long each step is open, and on the user's face.
+  late final RunClock _clock = RunClock()
+    ..stepOpened(_index < 0 ? null : _index)
+    ..faceShown(_onFace);
+
+  /// Stops [_clock] while the app is in the background or the phone is
+  /// locked.
+  late final AppLifecycleListener _lifecycle;
+
+  /// [_doneCount] when the screen opened: [StepScreen.onStopped] only comes
+  /// once the user got further.
+  late final int _openedAt;
+
+  /// The run reached its end, or the screen was left: nothing more to say.
+  bool _ended = false;
 
   /// Runs over the step's estimated time while the user applies it; has no
   /// duration when the step has no estimate. A clock, not an effect: it
@@ -123,18 +141,29 @@ class _StepScreenState extends State<StepScreen>
   void initState() {
     super.initState();
     _resetTimer();
-    if (_onFace) {
-      _onFaceClock.start();
-      if (_hasTimer) _timer.forward();
-    }
+    _openedAt = _doneCount();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _clock.appInFront(_isInFront(state));
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) => _clock.appInFront(_isInFront(state)),
+    );
+    if (_onFace && _hasTimer) _timer.forward();
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _timer.dispose();
     _scroll.dispose();
     super.dispose();
   }
+
+  /// The app shows on the screen: in the foreground, or under a system
+  /// sheet. Unknown counts as in front.
+  static bool _isInFront(AppLifecycleState? state) =>
+      state == null ||
+      state == AppLifecycleState.resumed ||
+      state == AppLifecycleState.inactive;
 
   int _openingIndex() {
     if (_doable.isEmpty) return -1;
@@ -188,7 +217,7 @@ class _StepScreenState extends State<StepScreen>
 
   void _applyOnFace() {
     setState(() => _onFace = true);
-    _onFaceClock.start();
+    _clock.faceShown(true);
     if (_hasTimer && !_timer.isCompleted) _timer.forward();
     _scrollToTop();
   }
@@ -196,7 +225,7 @@ class _StepScreenState extends State<StepScreen>
   /// Stops the timer and turns the mirror back to the drawn face.
   void _pause() {
     _timer.stop();
-    _onFaceClock.stop();
+    _clock.faceShown(false);
     setState(() => _onFace = false);
   }
 
@@ -206,6 +235,7 @@ class _StepScreenState extends State<StepScreen>
       _index = index;
       _resetTimer();
     });
+    _clock.stepOpened(index);
     // On the user's face, the next step's time starts at once.
     if (_onFace && _hasTimer) _timer.forward();
     _scrollToTop();
@@ -234,13 +264,37 @@ class _StepScreenState extends State<StepScreen>
       return;
     }
     _timer.stop();
-    _onFaceClock.stop();
+    final run = _run();
+    _ended = true;
     final onFinished = widget.onFinished;
     if (onFinished == null) {
       Navigator.maybePop(context);
       return;
     }
-    onFinished(LookRun(done: {..._done}, onFaceTime: _onFaceClock.elapsed));
+    onFinished(run);
+  }
+
+  /// The run so far; left halfway when [reached] is given.
+  LookRun _run({int? reached}) {
+    final stepTimes = _clock.stepTimes;
+    _clock.stepOpened(null);
+    return LookRun(
+      done: {..._done},
+      onFaceTime: _clock.onFaceTime,
+      stepTimes: stepTimes,
+      reached: reached,
+    );
+  }
+
+  /// The screen is closing before the end: [StepScreen.onStopped], when
+  /// the user got further than where it opened.
+  void _left() {
+    if (_ended) return;
+    _ended = true;
+    final reached = _doneCount();
+    final onStopped = widget.onStopped;
+    if (onStopped == null || reached <= _openedAt) return;
+    onStopped(_run(reached: reached));
   }
 
   Future<void> _showAllSteps() async {
@@ -261,51 +315,56 @@ class _StepScreenState extends State<StepScreen>
     final next = _nextIndex;
     final steps = widget.look.steps;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: glowLightSystemBars,
-      child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: step == null
-              ? _NothingToDo(look: widget.look)
-              : Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                      child: _Header(
-                        look: widget.look,
-                        index: _index,
-                        done: _done,
-                        doable: _doable,
-                        onShowAll: _showAllSteps,
+    return PopScope<Object?>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _left();
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: glowLightSystemBars,
+        child: Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: step == null
+                ? _NothingToDo(look: widget.look)
+                : Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                        child: _Header(
+                          look: widget.look,
+                          index: _index,
+                          done: _done,
+                          doable: _doable,
+                          onShowAll: _showAllSteps,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: _StepBody(
-                        look: widget.look,
-                        products: widget.products,
-                        doable: _doable,
-                        index: _index,
+                      Expanded(
+                        child: _StepBody(
+                          look: widget.look,
+                          products: widget.products,
+                          doable: _doable,
+                          index: _index,
+                          onFace: _onFace,
+                          timer: _timer,
+                          cameraView: widget.cameraView,
+                          scroll: _scroll,
+                        ),
+                      ),
+                      _Controls(
                         onFace: _onFace,
-                        timer: _timer,
-                        cameraView: widget.cameraView,
-                        scroll: _scroll,
+                        timerStarted: _timer.value > 0,
+                        previousTitle:
+                            previous == null ? null : steps[previous].title,
+                        nextTitle: next == null ? null : steps[next].title,
+                        onPrevious:
+                            previous == null ? null : () => _open(previous),
+                        onNext: _finishStep,
+                        onApply: _applyOnFace,
+                        onPause: _pause,
                       ),
-                    ),
-                    _Controls(
-                      onFace: _onFace,
-                      timerStarted: _timer.value > 0,
-                      previousTitle:
-                          previous == null ? null : steps[previous].title,
-                      nextTitle: next == null ? null : steps[next].title,
-                      onPrevious:
-                          previous == null ? null : () => _open(previous),
-                      onNext: _finishStep,
-                      onApply: _applyOnFace,
-                      onPause: _pause,
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );

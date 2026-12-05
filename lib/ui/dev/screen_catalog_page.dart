@@ -409,9 +409,9 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
     );
   }
 
-  /// The settings from the menu, with the mock products and Clean Girl
-  /// left at its third step on the data page. Deleting there changes
-  /// nothing the menu keeps.
+  /// The settings from the menu, with the mock products, Clean Girl left
+  /// at its third step and the mock history on the data page. Deleting
+  /// there changes nothing the menu keeps.
   Future<void> _openMenuSettings() async {
     final bundled = await _bundledLooks();
     if (bundled == null || !mounted) return;
@@ -429,6 +429,7 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
         ]),
         doneSteps: 2,
       ),
+      history: () => mockSessions(DateTime.now()),
     );
   }
 
@@ -516,10 +517,10 @@ Look _cleanGirl(List<Look> looks) => looks.firstWhere(
 /// The settings page over the screen of [context], with the language page,
 /// the face profile and the data page behind its rows. The language picked
 /// there goes to [language], which the app listens to. The data page reads
-/// [productCount] and [progress] each time it opens; "Tüm verilerimi sil"
-/// calls [onStartOver]. "Kaydet" on the face's page keeps what was changed
-/// there while the settings are open; the menu's other screens keep the
-/// sample face.
+/// [productCount], [progress] and [history] each time it opens; "Tüm
+/// verilerimi sil" calls [onStartOver]. "Kaydet" on the face's page keeps
+/// what was changed there while the settings are open; the menu's other
+/// screens keep the sample face.
 void _openSettings(
   BuildContext context, {
   required ValueNotifier<GlowLanguage?> language,
@@ -527,8 +528,10 @@ void _openSettings(
   required VoidCallback onStartOver,
   required int Function() productCount,
   required LookProgress? Function() progress,
+  required List<LookSession> Function() history,
   VoidCallback? onDeleteProducts,
   VoidCallback? onDeleteProgress,
+  VoidCallback? onDeleteHistory,
 }) {
   final navigator = Navigator.of(context);
   final face = ValueNotifier<FaceProfile>(mockFaceProfile);
@@ -566,8 +569,10 @@ void _openSettings(
             profile: face.value,
             productCount: productCount(),
             progress: progress(),
+            history: history(),
             onDeleteProducts: onDeleteProducts,
             onDeleteProgress: onDeleteProgress,
+            onDeleteHistory: onDeleteHistory,
             onDeleteAll: onStartOver,
             appVersion: _appVersion,
           ),
@@ -780,7 +785,7 @@ class _MainTabsState extends State<_MainTabs> {
   );
 
   /// Every time the user did a look, the oldest first: the mock history,
-  /// then each look finished on the step screen.
+  /// then each look finished or left halfway on the step screen.
   final _sessions =
       ValueNotifier<List<LookSession>>(mockSessions(DateTime.now()));
 
@@ -983,9 +988,9 @@ class _MainTabsState extends State<_MainTabs> {
     }
   }
 
-  /// [run] of [look] in the history, as a time done now: in place of the
-  /// look's last time when that one was left halfway and the run went on
-  /// from it.
+  /// [run] of [look] in the history, as a time done now, to the end or
+  /// left halfway: in place of the look's last time when that one was left
+  /// halfway and the run went on from it.
   void _log(Look look, LookRun run, {required bool continued}) {
     final sessions = [..._sessions.value];
     final last =
@@ -1057,7 +1062,8 @@ class _MainTabsState extends State<_MainTabs> {
   /// [replace], on [look] from step [from], [done] steps finished; on the
   /// user's face at once when [onFace]. Each step finished there becomes
   /// the page's progress; after the last one the page that closes the look
-  /// takes its place.
+  /// takes its place. Left halfway, further than it opened, the run joins
+  /// the history as a time left halfway.
   void _openSteps(
     BuildContext context,
     Look look, {
@@ -1080,6 +1086,7 @@ class _MainTabsState extends State<_MainTabs> {
               LookProgress(look: shown, doneSteps: doneSteps),
           onFinished: (run) =>
               _finish(routeContext, look, run, continued: done > 0),
+          onStopped: (run) => _log(look, run, continued: done > 0),
         );
       },
     );
@@ -1243,8 +1250,10 @@ class _MainTabsState extends State<_MainTabs> {
                 onStartOver: widget.startOver,
                 productCount: () => _products.value.length,
                 progress: () => _progressIn(GlowStrings.of(context).language),
+                history: () => _sessions.value,
                 onDeleteProducts: () => _products.value = const [],
                 onDeleteProgress: () => _progress.value = null,
+                onDeleteHistory: () => _sessions.value = const [],
               ),
             ),
         };
