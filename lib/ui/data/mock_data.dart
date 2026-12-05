@@ -1,5 +1,6 @@
 import '../../models/look.dart';
 import '../l10n/glow_strings.dart';
+import 'look_history.dart';
 
 // Stand-in data until the camera and analysis side is connected.
 
@@ -368,6 +369,49 @@ List<Look> mockExtraLooks(GlowLanguage language) {
           estimatedSeconds: 90,
         ),
       ],
+    ),
+  ];
+}
+
+/// The history after the Yaptıklarım frames of the design canvas, dated
+/// back from [now]: Clean Girl three times on the face, quicker each time,
+/// its highlighter step skipped; Messy Look once on the mannequin; Smokey
+/// Eye left after its fourth step, as the home screen's "Kaldığın yer" has
+/// it.
+List<LookSession> mockSessions(DateTime now) {
+  DateTime daysAgo(int days, int hour, int minute) =>
+      DateTime(now.year, now.month, now.day - days, hour, minute);
+  // A little before now, but today, and never ahead of now.
+  final earlier = now.subtract(const Duration(minutes: 40));
+  final today = dayOf(earlier) == dayOf(now) ? earlier : dayOf(now);
+  return [
+    LookSession(
+      lookId: 'clean_girl',
+      at: daysAgo(8, 21, 10),
+      stepSeconds: const [180, 120, 90, 90, null, 120, 180, 60],
+    ),
+    LookSession(
+      lookId: 'smokey_eye',
+      at: daysAgo(6, 19, 30),
+      onFace: false,
+      finished: false,
+      stepSeconds: const [300, 300, null, null],
+    ),
+    LookSession(
+      lookId: 'clean_girl',
+      at: daysAgo(3, 8, 5),
+      stepSeconds: const [150, 90, 90, 60, null, 120, 150, 60],
+    ),
+    LookSession(
+      lookId: 'messy_look',
+      at: daysAgo(1, 20, 15),
+      onFace: false,
+      stepSeconds: const [60, 45, 75, 40, 140, 60],
+    ),
+    LookSession(
+      lookId: 'clean_girl',
+      at: today,
+      stepSeconds: const [120, 60, 60, 60, null, 90, 120, 30],
     ),
   ];
 }

@@ -47,15 +47,16 @@ class StepCameraPlaceholder extends StatelessWidget {
             ),
           ),
         ),
-        const Align(alignment: Alignment(0, 0.8), child: _Note()),
+        const Align(alignment: Alignment(0, 0.8), child: CameraStandInNote()),
       ],
     );
   }
 }
 
-/// "Kamera yerine örnek", in a dark glass pill near the bottom.
-class _Note extends StatelessWidget {
-  const _Note();
+/// "Kamera yerine örnek", in a dark glass pill: put near the bottom of a
+/// drawn stand-in for the camera, here and in the brow and lip guides.
+class CameraStandInNote extends StatelessWidget {
+  const CameraStandInNote({super.key});
 
   @override
   Widget build(BuildContext context) {

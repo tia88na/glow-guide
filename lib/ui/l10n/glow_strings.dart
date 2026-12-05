@@ -5,10 +5,13 @@ import '../../models/look.dart';
 import 'eye_guide_strings.dart';
 import 'face_builder_strings.dart';
 import 'finish_strings.dart';
+import 'guide_strings.dart';
+import 'history_strings.dart';
 import 'home_strings.dart';
 import 'looks_strings.dart';
 import 'privacy_strings.dart';
 import 'products_strings.dart';
+import 'saved_strings.dart';
 import 'scan_strings.dart';
 import 'scanning_strings.dart';
 import 'settings_strings.dart';
@@ -121,12 +124,15 @@ abstract class GlowStrings {
   FaceBuilderStrings get faceBuilder;
   FinishStrings get finish;
   PrivacyStrings get privacy;
+  GuideStrings get guide;
+  SavedStrings get saved;
+  HistoryStrings get history;
 
   // Bottom bar.
   String get tabHome;
   String get tabLooks;
   String get tabProducts;
-  String get tabEyeGuide;
+  String get tabGuide;
 
   /// Tooltip of the round back button.
   String get back;
@@ -276,6 +282,12 @@ class GlowStringsTr extends GlowStrings {
   FinishStrings get finish => const FinishStringsTr();
   @override
   PrivacyStrings get privacy => const PrivacyStringsTr();
+  @override
+  GuideStrings get guide => const GuideStringsTr();
+  @override
+  SavedStrings get saved => const SavedStringsTr();
+  @override
+  HistoryStrings get history => const HistoryStringsTr();
 
   @override
   String get tabHome => 'Ana sayfa';
@@ -284,7 +296,7 @@ class GlowStringsTr extends GlowStrings {
   @override
   String get tabProducts => 'Ürünlerim';
   @override
-  String get tabEyeGuide => 'Göz rehberi';
+  String get tabGuide => 'Rehber';
 
   @override
   String get back => 'Geri';
@@ -540,6 +552,12 @@ class GlowStringsEn extends GlowStrings {
   FinishStrings get finish => const FinishStringsEn();
   @override
   PrivacyStrings get privacy => const PrivacyStringsEn();
+  @override
+  GuideStrings get guide => const GuideStringsEn();
+  @override
+  SavedStrings get saved => const SavedStringsEn();
+  @override
+  HistoryStrings get history => const HistoryStringsEn();
 
   @override
   String get tabHome => 'Home';
@@ -548,7 +566,7 @@ class GlowStringsEn extends GlowStrings {
   @override
   String get tabProducts => 'My products';
   @override
-  String get tabEyeGuide => 'Eye guide';
+  String get tabGuide => 'Guides';
 
   @override
   String get back => 'Back';

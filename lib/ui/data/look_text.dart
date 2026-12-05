@@ -8,22 +8,23 @@ export '../l10n/glow_strings.dart' show nbsp;
 // Lines about looks that more than one screen shows, written in one place so
 // the screens keep saying the same thing. The words come from [GlowStrings].
 
-/// "Kolay · 8 adım · 9 dk".
-String lookFacts(GlowStrings s, Look look) {
+/// "Kolay · 8 adım · 9 dk"; without the steps when not [steps], for a
+/// small card: "Kolay · 9 dk".
+String lookFacts(GlowStrings s, Look look, {bool steps = true}) {
   final minutes = estimatedMinutes(look);
   return [
     look.difficulty.label(s),
-    s.steps(look.stepCount),
+    if (steps) s.steps(look.stepCount),
     if (minutes != null) s.minutesShort(minutes),
   ].join(' · ');
 }
 
 /// [lookFacts] as a screen reader says it: "Kolay, 8 adım, 9 dakika".
-String lookFactsSpoken(GlowStrings s, Look look) {
+String lookFactsSpoken(GlowStrings s, Look look, {bool steps = true}) {
   final minutes = estimatedMinutes(look);
   return [
     look.difficulty.label(s),
-    s.stepsSpoken(look.stepCount),
+    if (steps) s.stepsSpoken(look.stepCount),
     if (minutes != null) s.minutesSpoken(minutes),
   ].join(', ');
 }

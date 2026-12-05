@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/look.dart';
+import '../data/face_guide.dart';
 import '../l10n/glow_strings.dart';
 import '../theme/glow_colors.dart';
 import 'dashed_path.dart';
@@ -41,6 +42,7 @@ class MannequinFace extends StatelessWidget {
     this.skinType,
     this.undertone,
     this.earrings = false,
+    this.faceGuide = false,
     this.semanticLabel,
   });
 
@@ -95,6 +97,11 @@ class MannequinFace extends StatelessWidget {
   /// silver for cool, one of each for neutral. Needs an undertone.
   final bool earrings;
 
+  /// Contour, blush and highlighter where they balance the face's shape
+  /// ([faceShape], the oval's without one), soft as finished makeup: the
+  /// made-up side of the face guide.
+  final bool faceGuide;
+
   /// What a screen reader says in place of the default description.
   final String? semanticLabel;
 
@@ -120,6 +127,7 @@ class MannequinFace extends StatelessWidget {
             skinType: skinType,
             undertone: undertone,
             earrings: earrings,
+            faceGuide: faceGuide,
           ),
         ),
       ),
@@ -266,6 +274,7 @@ class _MannequinPainter extends CustomPainter {
     required this.skinType,
     required this.undertone,
     required this.earrings,
+    required this.faceGuide,
   }) : super(repaint: zonePulse);
 
   final bool showScan;
@@ -281,6 +290,7 @@ class _MannequinPainter extends CustomPainter {
   final SkinType? skinType;
   final Undertone? undertone;
   final bool earrings;
+  final bool faceGuide;
 
   Path get _facePath {
     final shape = faceShape;
@@ -367,6 +377,8 @@ class _MannequinPainter extends CustomPainter {
       ..drawOval(_oval(195 + earOffset, 258, 11, 23), ear);
     if (metals != null) _paintStuds(canvas, metals, earOffset);
     canvas.drawPath(face, skinPaint);
+    // Under the hair, so the shade at a hairline runs under the fringe.
+    if (faceGuide) _paintFaceGuide(canvas, face);
     final shape = faceShape;
     final hair = Paint()..color = _hairColor;
     if (shape == null) {
@@ -474,6 +486,24 @@ class _MannequinPainter extends CustomPainter {
       );
     }
     _paintZoneEdges(canvas, face);
+  }
+
+  /// The face guide's three layers, each blurred as if blended, kept inside
+  /// the face.
+  void _paintFaceGuide(Canvas canvas, Path face) {
+    final shape = faceShape ?? FaceShape.oval;
+    canvas
+      ..save()
+      ..clipPath(face);
+    for (final (layer, color, blur) in _faceGuideLayers) {
+      canvas.drawPath(
+        shape.layerArea(layer),
+        Paint()
+          ..color = color
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
+      );
+    }
+    canvas.restore();
   }
 
   /// The gold and silver of the left and right hoops; null without
@@ -794,7 +824,8 @@ class _MannequinPainter extends CustomPainter {
       oldDelegate.eyeShape != eyeShape ||
       oldDelegate.skinType != skinType ||
       oldDelegate.undertone != undertone ||
-      oldDelegate.earrings != earrings;
+      oldDelegate.earrings != earrings ||
+      oldDelegate.faceGuide != faceGuide;
 }
 
 /// How far each ear is from the middle of a face of [shape]: just inside
@@ -983,6 +1014,14 @@ Shader _ellipticalGradient({
 }
 
 const _white = Color(0xFFFFFFFF);
+
+/// The face guide's layers as the canvas draws them: colour, opacity, and
+/// how far each is blended, in the drawing's units.
+const _faceGuideLayers = [
+  (FaceLayer.contour, Color(0x668E5B43), 5.0),
+  (FaceLayer.blush, Color(0x8CE07A65), 6.0),
+  (FaceLayer.highlight, Color(0xD9FFF8EA), 3.0),
+];
 const _hairColor = Color(0xFF3E2C26);
 
 /// The face is symmetric about x = 195, so the mirror image of a point at x

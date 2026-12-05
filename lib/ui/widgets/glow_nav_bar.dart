@@ -11,7 +11,7 @@ enum GlowTab {
   home(GlowIconShape.home),
   looks(GlowIconShape.sparkle),
   products(GlowIconShape.lipstick),
-  eyeGuide(GlowIconShape.eye);
+  guide(GlowIconShape.book);
 
   const GlowTab(this.icon);
 
@@ -21,7 +21,7 @@ enum GlowTab {
         home => s.tabHome,
         looks => s.tabLooks,
         products => s.tabProducts,
-        eyeGuide => s.tabEyeGuide,
+        guide => s.tabGuide,
       };
 }
 

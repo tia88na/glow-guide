@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/look.dart';
 import '../data/face_scan_progress.dart';
 import '../data/labels.dart';
+import '../data/look_history.dart';
 import '../data/look_plan.dart';
 import '../data/look_progress.dart';
 import '../data/look_run.dart';
@@ -12,15 +13,18 @@ import '../data/look_repository.dart';
 import '../data/mock_data.dart';
 import '../data/product_list.dart';
 import '../l10n/glow_strings.dart';
-import '../screens/eye_guide/eye_guide_screen.dart';
 import '../screens/face_builder/face_builder_screen.dart';
 import '../screens/face_scan/face_scan_screen.dart';
 import '../screens/finish/look_finish_screen.dart';
+import '../screens/guide/guide_screen.dart';
+import '../screens/history/history_screen.dart';
+import '../screens/history/look_history_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/looks/look_detail_screen.dart';
 import '../screens/looks/looks_screen.dart';
 import '../screens/products/product_sheet.dart';
 import '../screens/products/products_screen.dart';
+import '../screens/saved/saved_looks_screen.dart';
 import '../screens/scan_result/scan_result_screen.dart';
 import '../screens/settings/data_screen.dart';
 import '../screens/settings/language_screen.dart';
@@ -72,10 +76,29 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
       (
         t('Ana ekran', 'Home'),
         t(
-          'Kaldığın yer, görünümler, kısayollar',
-          'Where you left off, looks, shortcuts',
+          'Kaldığın yer, kaydettiklerin, görünümler, kısayollar',
+          'Where you left off, saved looks, looks, shortcuts',
         ),
         () => _openTabs(GlowTab.home),
+      ),
+      (
+        t('Kaydettiklerin', 'Saved looks'),
+        t(
+          'Ana ekranda raf; tümü: hazır olan, eksik olan',
+          'A shelf on the home screen; all: ready, missing a product',
+        ),
+        () => _openTabs(GlowTab.home, andOpen: (tabs) => tabs._openSaved()),
+      ),
+      (
+        t('Yaptıklarım', 'History'),
+        t(
+          'Haftalar, görünümlerin; bir görünümün süresi ve adımları',
+          'Weeks, your looks; a look’s times and steps',
+        ),
+        () => _openTabs(
+              GlowTab.home,
+              andOpen: (tabs) => tabs._openHistory(),
+            ),
       ),
       (
         t('Görünümler', 'Looks'),
@@ -96,12 +119,13 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
         _openStepScreen,
       ),
       (
-        t('Göz rehberi', 'Eye guide'),
+        t('Rehber', 'Guides'),
         t(
-          'Göz tipi, eyeliner stilleri, oranlar',
-          'Eye shape, eyeliner styles, proportions',
+          'Yüz: önce ve sonra · göz: eyeliner · kaş ve dudak: ayna',
+          'Face: before and after · eyes: eyeliner · brows and lips: '
+              'mirror',
         ),
-        () => _openTabs(GlowTab.eyeGuide),
+        () => _openTabs(GlowTab.guide),
       ),
       (
         t('Ayarlar', 'Settings'),
@@ -416,8 +440,12 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
   }
 
   /// The main screens on [tab], with the bundled looks and the mock ones,
-  /// Clean Girl left at its third step.
-  Future<void> _openTabs(GlowTab tab) async {
+  /// Smokey Eye left after its fourth step; then, when given, [andOpen]
+  /// opens a page over them.
+  Future<void> _openTabs(
+    GlowTab tab, {
+    void Function(_MainTabsState tabs)? andOpen,
+  }) async {
     final bundled = await _bundledLooks();
     if (bundled == null || !mounted) return;
 
@@ -429,6 +457,7 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
           language: widget.language,
           say: _say,
           startOver: _startOver,
+          andOpen: andOpen,
         ),
       ),
     );
@@ -677,14 +706,17 @@ class _SampleScanState extends State<_SampleScan> {
   }
 }
 
-/// The home, looks, products and eye guide screens as the tabs of one page,
+/// The home, looks, products and guides screens as the tabs of one page,
 /// so the bottom bar and "Tümü" move between them, a look opens its page,
 /// and its steps open the step screen, as do a style's steps in the eye
-/// guide. The gear on the home screen opens the settings. The products
-/// start as the mock ones; adding or removing one shows at once on every
-/// screen, the open look's page included. So do the steps finished on the
-/// step screen, and a language picked in the settings. Actions that have
-/// no screen yet say so in a message.
+/// guide. The guides tab opens on the guide last open in it, and "Tümü"
+/// beside the saved looks opens their page. The calendar on the home
+/// screen opens the history, the gear the settings. The products start as
+/// the mock ones; adding or removing one shows at once on every screen, the
+/// open look's page included. So do the steps finished on the step screen,
+/// a look finished there, which joins the history, the hearts, and a
+/// language picked in the settings. Actions that have no screen yet say so
+/// in a message.
 class _MainTabs extends StatefulWidget {
   const _MainTabs({
     required this.initialTab,
@@ -692,6 +724,7 @@ class _MainTabs extends StatefulWidget {
     required this.language,
     required this.say,
     required this.startOver,
+    this.andOpen,
   });
 
   final GlowTab initialTab;
@@ -708,12 +741,19 @@ class _MainTabs extends StatefulWidget {
   /// "Tüm verilerimi sil" on the data page.
   final VoidCallback startOver;
 
+  /// Opens a page over the tabs once they are on screen: the menu's way to
+  /// a page the tabs lead to.
+  final void Function(_MainTabsState tabs)? andOpen;
+
   @override
   State<_MainTabs> createState() => _MainTabsState();
 }
 
 class _MainTabsState extends State<_MainTabs> {
   late GlowTab _tab = widget.initialTab;
+
+  /// The guide open in the guides tab, kept while another tab is open.
+  var _guideTopic = GuideTopic.face;
 
   /// The user's products, shared by every screen of the page. A mock one
   /// the user has not changed is shown in the app's language (see
@@ -722,22 +762,53 @@ class _MainTabsState extends State<_MainTabs> {
       ValueNotifier<List<UserProduct>>(mockProducts(GlowLanguage.tr));
 
   /// The look in progress and how far the user got; moves on as steps are
-  /// finished on the step screen. Null once deleted on the data page.
+  /// finished on the step screen. Null once deleted on the data page. It
+  /// starts on Smokey Eye after its fourth step, the next one eyeliner:
+  /// the user has no eyeshadow for the two before it.
   late final _progress = ValueNotifier<LookProgress?>(
-    LookProgress(look: _cleanGirl(widget.bundled), doneSteps: 2),
+    LookProgress(
+      look: _looksIn(GlowLanguage.tr)
+          .firstWhere((look) => look.id == 'smokey_eye'),
+      doneSteps: 4,
+    ),
   );
+
+  /// The looks the user saved, by id, the last saved first. Red Lip, saved
+  /// first, is the one the history suggests: the user has not tried it.
+  final _saved = ValueNotifier<List<String>>(
+    const ['messy_look', 'clean_girl', 'smokey_eye', 'red_lip'],
+  );
+
+  /// Every time the user did a look, the oldest first: the mock history,
+  /// then each look finished on the step screen.
+  final _sessions =
+      ValueNotifier<List<LookSession>>(mockSessions(DateTime.now()));
 
   /// The route of this page, which "Ana sayfaya dön" goes back to.
   ModalRoute<Object?>? _route;
 
-  late final _changes = Listenable.merge([_products, _progress]);
+  late final _changes =
+      Listenable.merge([_products, _progress, _saved, _sessions]);
 
   final _looks = <GlowLanguage, List<Look>>{};
+
+  @override
+  void initState() {
+    super.initState();
+    final andOpen = widget.andOpen;
+    if (andOpen != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) andOpen(this);
+      });
+    }
+  }
 
   @override
   void dispose() {
     _products.dispose();
     _progress.dispose();
+    _saved.dispose();
+    _sessions.dispose();
     super.dispose();
   }
 
@@ -807,6 +878,141 @@ class _MainTabsState extends State<_MainTabs> {
     widget.say(s.productAdded(product.name));
   }
 
+  /// The saved looks in [language], the last saved first.
+  List<Look> _savedIn(GlowLanguage language) {
+    final looks = _looksIn(language);
+    return [
+      for (final id in _saved.value) ...looks.where((look) => look.id == id),
+    ];
+  }
+
+  /// The heart on a look's page: the look saved, as the last one, or taken
+  /// off.
+  void _setSaved(Look look, bool saved) {
+    final others = [
+      for (final id in _saved.value)
+        if (id != look.id) id,
+    ];
+    _saved.value = saved ? [look.id, ...others] : others;
+  }
+
+  /// "Tümü" beside the saved looks: every one of them, in groups.
+  void _openSaved() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => ListenableBuilder(
+          listenable: _changes,
+          builder: (context, _) {
+            final language = GlowStrings.of(context).language;
+            return SavedLooksScreen(
+              looks: _savedIn(language),
+              products: _shownProducts(language),
+              onOpenLook: _openLook,
+              onStart: (look) => _start(routeContext, look),
+              onAddProduct: (category) =>
+                  _addProduct(routeContext, category: category),
+              onSavedChanged: (looks) =>
+                  _saved.value = [for (final look in looks) look.id],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// The calendar on the home screen: the weeks and the looks the user did,
+  /// then the saved looks not tried yet.
+  void _openHistory() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => ListenableBuilder(
+          listenable: _changes,
+          builder: (context, _) {
+            final language = GlowStrings.of(context).language;
+            return HistoryScreen(
+              sessions: _sessions.value,
+              looks: _looksIn(language),
+              products: _shownProducts(language),
+              now: DateTime.now(),
+              untried: _savedIn(language),
+              onOpenRecord: _openLookHistory,
+              onOpenLook: _openLook,
+              onContinue: (look) => _goOn(routeContext, look),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// A look in the history: how long each time took and how the last
+  /// time's steps went.
+  void _openLookHistory(Look look) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => ListenableBuilder(
+          listenable: _changes,
+          builder: (context, _) {
+            final language = GlowStrings.of(context).language;
+            final shown = _lookIn(language, look);
+            return LookHistoryScreen(
+              record: LookRecord(
+                shown,
+                _sessions.value.where((session) => session.lookId == look.id),
+              ),
+              products: _shownProducts(language),
+              now: DateTime.now(),
+              onAgain: () => _openSteps(routeContext, shown, from: 0, done: 0),
+              onContinue: () => _goOn(routeContext, shown),
+              onAddProduct: (category) =>
+                  _addProduct(routeContext, category: category),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// "Devam et" on a look left halfway, over the screen of [context]: its
+  /// next step when it is the look in progress, otherwise its page.
+  void _goOn(BuildContext context, Look look) {
+    if (_progress.value?.look.id == look.id) {
+      _continue(context);
+    } else {
+      _openLook(look);
+    }
+  }
+
+  /// [run] of [look] in the history, as a time done now: in place of the
+  /// look's last time when that one was left halfway and the run went on
+  /// from it.
+  void _log(Look look, LookRun run, {required bool continued}) {
+    final sessions = [..._sessions.value];
+    final last =
+        sessions.lastIndexWhere((session) => session.lookId == look.id);
+    final before = continued && last >= 0 && !sessions[last].finished
+        ? sessions.removeAt(last)
+        : null;
+    _sessions.value = [
+      ...sessions,
+      sessionFromRun(look, run, DateTime.now(), before: before),
+    ];
+  }
+
+  /// "Başla" on a saved look: its steps on the screen of [context], from
+  /// where the user left off when it is the look in progress.
+  void _start(BuildContext context, Look look) {
+    final language = GlowStrings.of(context).language;
+    final shown = _lookIn(language, look);
+    final done = _doneOn(shown);
+    final next = nextStepIndex(shown, _shownProducts(language), done);
+    if (next == null) {
+      _openSteps(context, shown, from: 0, done: 0);
+    } else {
+      _openSteps(context, shown, from: next, done: done);
+    }
+  }
+
   /// Steps finished on [look], as the page counts them; 0 unless it is the
   /// look in progress.
   int _doneOn(Look look) {
@@ -838,6 +1044,8 @@ class _MainTabsState extends State<_MainTabs> {
                   _openSteps(routeContext, shown, from: 0, done: 0),
               onAddProduct: (category) =>
                   _addProduct(routeContext, category: category),
+              saved: _saved.value.contains(shown.id),
+              onSavedChanged: (saved) => _setSaved(shown, saved),
             );
           },
         ),
@@ -870,7 +1078,8 @@ class _MainTabsState extends State<_MainTabs> {
           startOnFace: onFace,
           onProgress: (doneSteps) => _progress.value =
               LookProgress(look: shown, doneSteps: doneSteps),
-          onFinished: (run) => _finish(routeContext, look, run),
+          onFinished: (run) =>
+              _finish(routeContext, look, run, continued: done > 0),
         );
       },
     );
@@ -883,8 +1092,16 @@ class _MainTabsState extends State<_MainTabs> {
   }
 
   /// The page that closes [look] after [run], in place of the step screen
-  /// of [context]. A product added from it shows there at once.
-  void _finish(BuildContext context, Look look, LookRun run) {
+  /// of [context]; the run joins the history, [continued] when it went on
+  /// from where the user left off. A product added from the page shows
+  /// there at once.
+  void _finish(
+    BuildContext context,
+    Look look,
+    LookRun run, {
+    bool continued = false,
+  }) {
+    _log(look, run, continued: continued);
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (routeContext) => ListenableBuilder(
@@ -993,9 +1210,16 @@ class _MainTabsState extends State<_MainTabs> {
               onEdit: _edit,
               onTabSelected: _select,
             ),
-          GlowTab.eyeGuide => EyeGuideScreen(
+          GlowTab.guide => GuideScreen(
               profile: mockFaceProfile,
+              products: products,
+              initialTopic: _guideTopic,
+              onTopicChanged: (topic) => _guideTopic = topic,
+              onTryOnFace: () => widget.say(s.cameraNotConnected),
               onPractice: (look) => _practice(context, look),
+              onAddProduct: (category) =>
+                  _addProduct(context, category: category),
+              onGuideFinished: widget.say,
               onTabSelected: _select,
             ),
           _ => HomeScreen(
@@ -1003,12 +1227,15 @@ class _MainTabsState extends State<_MainTabs> {
               looks: looks,
               products: products,
               progress: progress,
+              saved: _savedIn(s.language),
               onScan: () => widget.say(s.cameraNotConnected),
               onAddProduct: () => _addProduct(context),
               onContinue: () => _continue(context),
               onOpenLook: _openLook,
               onSeeAllLooks: () => _select(GlowTab.looks),
+              onOpenSaved: _openSaved,
               onTabSelected: _select,
+              onOpenHistory: _openHistory,
               onOpenSettings: () => _openSettings(
                 context,
                 language: widget.language,

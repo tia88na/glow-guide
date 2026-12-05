@@ -18,6 +18,7 @@ import '../../widgets/look_pills.dart';
 import '../../widgets/look_portrait.dart';
 import '../../widgets/look_step_row.dart';
 import '../../widgets/product_swatch.dart';
+import '../../widgets/save_heart_button.dart';
 import '../../widgets/text_measure.dart';
 
 /// One look: the face wearing it, the user's products it takes, and its
@@ -31,6 +32,8 @@ class LookDetailScreen extends StatelessWidget {
     this.onStart,
     this.onRestart,
     this.onAddProduct,
+    this.saved = false,
+    this.onSavedChanged,
   });
 
   final Look look;
@@ -51,12 +54,20 @@ class LookDetailScreen extends StatelessWidget {
   /// The empty slot of a product the user owns nothing in.
   final ValueChanged<ProductCategory>? onAddProduct;
 
+  /// Whether the user saved the look: the heart at the top, filled.
+  final bool saved;
+
+  /// The heart, with whether the look is saved after the tap. Without it
+  /// there is no heart.
+  final ValueChanged<bool>? onSavedChanged;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final done = doneSteps.clamp(0, look.stepCount);
     final next = nextStepIndex(look, products, done);
     final started = done > 0;
+    final onSavedChanged = this.onSavedChanged;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: glowLightSystemBars,
@@ -79,7 +90,17 @@ class LookDetailScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const GlowBackButton(),
+                      Row(
+                        children: [
+                          const GlowBackButton(),
+                          const Spacer(),
+                          if (onSavedChanged != null)
+                            SaveHeartButton(
+                              saved: saved,
+                              onPressed: () => onSavedChanged(!saved),
+                            ),
+                        ],
+                      ),
                       const SizedBox(height: 10),
                       _Hero(
                         look: look,

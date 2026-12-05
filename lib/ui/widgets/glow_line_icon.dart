@@ -126,6 +126,24 @@ enum GlowIconShape {
 
   /// Circular arrow turning back: do it again from the start.
   restart,
+
+  /// Open book: the guides tab.
+  book,
+
+  /// Heart: a saved look. Filled with [GlowLineIcon.fillColor] once saved.
+  heart,
+
+  /// Flame: how many times in a row.
+  flame,
+
+  /// Brow over an eye's lower line: the brow guide.
+  brow,
+
+  /// Lips: the lip guide.
+  lips,
+
+  /// Calendar: what the user has done, day by day.
+  calendar,
 }
 
 /// Thin line icon on a 24-unit grid with rounded ends, like the icons on
@@ -138,6 +156,7 @@ class GlowLineIcon extends StatelessWidget {
     this.size = 20,
     this.color,
     this.strokeWidth = 1.7,
+    this.fillColor,
   });
 
   final GlowIconShape shape;
@@ -150,6 +169,10 @@ class GlowLineIcon extends StatelessWidget {
   /// Line width on the 24-unit grid.
   final double strokeWidth;
 
+  /// Paints the inside of the shape too, as a saved look's heart: null
+  /// keeps the line alone.
+  final Color? fillColor;
+
   @override
   Widget build(BuildContext context) {
     final color = this.color ?? IconTheme.of(context).color ?? Colors.black;
@@ -161,7 +184,7 @@ class GlowLineIcon extends StatelessWidget {
       child: SizedBox.square(
         dimension: size,
         child: CustomPaint(
-          painter: _LineIconPainter(shape, color, strokeWidth),
+          painter: _LineIconPainter(shape, color, strokeWidth, fillColor),
         ),
       ),
     );
@@ -169,11 +192,17 @@ class GlowLineIcon extends StatelessWidget {
 }
 
 class _LineIconPainter extends CustomPainter {
-  const _LineIconPainter(this.shape, this.color, this.strokeWidth);
+  const _LineIconPainter(
+    this.shape,
+    this.color,
+    this.strokeWidth,
+    this.fillColor,
+  );
 
   final GlowIconShape shape;
   final Color color;
   final double strokeWidth;
+  final Color? fillColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -190,7 +219,12 @@ class _LineIconPainter extends CustomPainter {
         (size.width - 24 * scale) / 2,
         (size.height - 24 * scale) / 2,
       )
-      ..scale(scale)
+      ..scale(scale);
+    final fillColor = this.fillColor;
+    if (fillColor != null) {
+      canvas.drawPath(_paths[shape]!, Paint()..color = fillColor);
+    }
+    canvas
       ..drawPath(_paths[shape]!, paint)
       ..restore();
   }
@@ -199,7 +233,8 @@ class _LineIconPainter extends CustomPainter {
   bool shouldRepaint(_LineIconPainter oldDelegate) =>
       oldDelegate.shape != shape ||
       oldDelegate.color != color ||
-      oldDelegate.strokeWidth != strokeWidth;
+      oldDelegate.strokeWidth != strokeWidth ||
+      oldDelegate.fillColor != fillColor;
 }
 
 final _paths = {
@@ -614,6 +649,72 @@ Path _buildPath(GlowIconShape shape) {
         ..moveTo(4, 4)
         ..lineTo(4, 9)
         ..lineTo(9, 9);
+    case GlowIconShape.book:
+      return Path()
+        ..moveTo(5, 4.5)
+        ..lineTo(15.5, 4.5)
+        ..arcToPoint(const Offset(17.5, 6.5), radius: const Radius.circular(2))
+        ..lineTo(17.5, 20)
+        ..lineTo(7, 20)
+        ..arcToPoint(const Offset(5, 18), radius: const Radius.circular(2))
+        ..close()
+        ..moveTo(5, 18)
+        ..arcToPoint(const Offset(7, 16), radius: const Radius.circular(2))
+        ..lineTo(17.5, 16);
+    case GlowIconShape.heart:
+      const lobe = Radius.circular(5.2);
+      return Path()
+        ..moveTo(20.4, 5.2)
+        ..arcToPoint(const Offset(13, 5.2), radius: lobe, clockwise: false)
+        ..lineTo(12, 6.3)
+        ..lineTo(11, 5.2)
+        ..arcToPoint(const Offset(3.6, 12.6), radius: lobe, clockwise: false)
+        ..lineTo(4.6, 13.7)
+        ..lineTo(12, 21)
+        ..lineTo(19.4, 13.7)
+        ..lineTo(20.4, 12.6)
+        ..arcToPoint(const Offset(20.4, 5.2), radius: lobe, clockwise: false)
+        ..close();
+    case GlowIconShape.flame:
+      return Path()
+        ..moveTo(12, 21)
+        ..cubicTo(8.4, 21, 6, 18.5, 6, 15.2)
+        ..cubicTo(6, 11.8, 8.6, 10.2, 9.6, 7)
+        ..cubicTo(11.8, 8.4, 12.6, 10.4, 12.6, 12)
+        ..cubicTo(13.5, 11.4, 14.2, 10.3, 14.4, 9)
+        ..cubicTo(16.2, 10.6, 18, 12.9, 18, 15.4)
+        ..cubicTo(18, 18.6, 15.6, 21, 12, 21)
+        ..close();
+    case GlowIconShape.brow:
+      return Path()
+        ..moveTo(3.5, 12.5)
+        ..cubicTo(6.7, 8.7, 12.5, 7.5, 20.5, 10)
+        ..moveTo(7.5, 17)
+        ..cubicTo(10.3, 18.6, 13.7, 18.6, 16.5, 17);
+    case GlowIconShape.lips:
+      return Path()
+        ..moveTo(2.8, 12.2)
+        ..cubicTo(5, 9.3, 7.4, 7.8, 9.4, 8.2)
+        ..cubicTo(10.4, 8.4, 11.2, 9, 12, 9.8)
+        ..cubicTo(12.8, 9, 13.6, 8.4, 14.6, 8.2)
+        ..cubicTo(16.6, 7.8, 19, 9.3, 21.2, 12.2)
+        ..cubicTo(18.8, 15.8, 15.6, 17.8, 12, 17.8)
+        ..cubicTo(8.4, 17.8, 5.2, 15.8, 2.8, 12.2)
+        ..close()
+        ..moveTo(2.8, 12.2)
+        ..cubicTo(5.8, 13, 8.9, 13.4, 12, 13.4)
+        ..cubicTo(15.1, 13.4, 18.2, 13, 21.2, 12.2);
+    case GlowIconShape.calendar:
+      return Path()
+        ..addRRect(
+          RRect.fromLTRBR(4, 5.5, 20, 20, const Radius.circular(2)),
+        )
+        ..moveTo(4, 10)
+        ..lineTo(20, 10)
+        ..moveTo(8.5, 3.5)
+        ..lineTo(8.5, 7.5)
+        ..moveTo(15.5, 3.5)
+        ..lineTo(15.5, 7.5);
   }
 }
 

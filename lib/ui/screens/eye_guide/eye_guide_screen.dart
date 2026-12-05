@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../models/look.dart';
@@ -10,26 +9,24 @@ import '../../data/labels.dart';
 import '../../l10n/glow_strings.dart';
 import '../../theme/glow_colors.dart';
 import '../../theme/glow_theme.dart';
-import '../../theme/system_bars.dart';
 import '../../widgets/eye_close_up.dart';
 import '../../widgets/glow_line_icon.dart';
-import '../../widgets/glow_nav_bar.dart';
 import '../../widgets/whole_words_text.dart';
 
 /// Eyeliner for the user's eyes: a close-up of the eye wearing a style,
 /// with numbered pins where the two tips apply; the six eye shapes to
 /// switch between; the styles that suit the shape, best first, in a row of
 /// cards; and two sliders for how the user wants their face to look, which
-/// turn and lengthen the wing. Design B ("Atölye") on the canvas.
+/// turn and lengthen the wing. Design B ("Atölye") on the canvas; the "Göz"
+/// part of the guides tab, under its switch.
 ///
 /// The card at the start of the row is the style on the eye. Its arrow,
 /// "Adım adım çiz", hands the style's steps to [onPractice].
-class EyeGuideScreen extends StatefulWidget {
-  const EyeGuideScreen({
+class EyeGuideView extends StatefulWidget {
+  const EyeGuideView({
     super.key,
     required this.profile,
     this.onPractice,
-    this.onTabSelected,
   });
 
   /// The scan's result: the guide opens on its eye shape, which keeps a
@@ -40,14 +37,11 @@ class EyeGuideScreen extends StatefulWidget {
   /// the wing changed for the sliders, as a look of their own.
   final ValueChanged<Look>? onPractice;
 
-  /// A tab of the bottom bar.
-  final ValueChanged<GlowTab>? onTabSelected;
-
   @override
-  State<EyeGuideScreen> createState() => _EyeGuideScreenState();
+  State<EyeGuideView> createState() => _EyeGuideViewState();
 }
 
-class _EyeGuideScreenState extends State<EyeGuideScreen> {
+class _EyeGuideViewState extends State<EyeGuideView> {
   late EyeShape _shape = widget.profile.eyeShape;
 
   var _proportion = const FaceProportion();
@@ -60,9 +54,6 @@ class _EyeGuideScreenState extends State<EyeGuideScreen> {
   int? _goingTo;
 
   final _cards = ScrollController();
-
-  /// The page, for the strip behind the status bar.
-  final _page = ScrollController();
 
   /// The last [_Hero.growthFor] and what it was measured for, so a move of
   /// a slider or of the cards does not measure every caption again.
@@ -95,7 +86,6 @@ class _EyeGuideScreenState extends State<EyeGuideScreen> {
     _cards
       ..removeListener(_cardsMoved)
       ..dispose();
-    _page.dispose();
     super.dispose();
   }
 
@@ -153,121 +143,75 @@ class _EyeGuideScreenState extends State<EyeGuideScreen> {
     final style = shape.rankedStyles[_active].style;
     final proportion = _proportion;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: glowLightSystemBars,
-      child: Scaffold(
-        // The page runs on behind the floating bar.
-        extendBody: true,
-        bottomNavigationBar: GlowFloatingNavBar(
-          selected: GlowTab.eyeGuide,
-          onSelected: widget.onTabSelected,
-        ),
-        // No safe area at the top: the eye runs up under the status bar.
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            // As on the canvas, 300 high on a 390 wide phone; taller when
-            // large text needs the room for the caption over the brow.
-            final growth = _heroGrowth(context, width);
-            final heroHeight = width * 300 / 390 + growth;
-            final statusBar = MediaQuery.paddingOf(context).top;
-            // How far the page scrolls before the shape bar meets the
-            // status bar.
-            final barMeetsStatusBar = heroHeight - 16 - statusBar;
+    // The page runs on behind the floating bar of the guides tab, whose
+    // scaffold pads the bottom for it.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        // As on the canvas, 300 high on a 390 wide phone; taller when large
+        // text needs the room for the caption over the brow.
+        final growth = _heroGrowth(context, width);
+        final heroHeight = width * 300 / 390 + growth;
 
-            final page = SingleChildScrollView(
-              controller: _page,
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.paddingOf(context).bottom + 32,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        return SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + 32,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
                 children: [
-                  Stack(
-                    children: [
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        right: 0,
-                        height: heroHeight,
-                        child: _Hero(
-                          shape: shape,
-                          style: style,
-                          proportion: proportion,
-                          viewport: _Hero.viewportFor(width, growth),
-                        ),
-                      ),
-                      // The shape bar sits over the bottom of the eye.
-                      Padding(
-                        padding:
-                            EdgeInsets.fromLTRB(16, heroHeight - 16, 16, 0),
-                        child: _ShapeBar(
-                          selected: shape,
-                          scanned: widget.profile.eyeShape,
-                          onSelected: _chooseShape,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: _pageInset),
-                    child: _TipPair(tips: shape.tips(s)),
-                  ),
-                  const SizedBox(height: 12),
-                  _StyleCards(
-                    shape: shape,
-                    active: _active,
-                    viewportWidth: width,
-                    controller: _cards,
-                    onShow: _showCard,
-                    onPractice: _practice,
-                  ),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: _pageInset),
-                    child: _ProportionCard(
-                      proportion: proportion,
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    height: heroHeight,
+                    child: _Hero(
+                      shape: shape,
                       style: style,
-                      onChanged: (value) =>
-                          setState(() => _proportion = value),
+                      proportion: proportion,
+                      viewport: _Hero.viewportFor(width, growth),
+                    ),
+                  ),
+                  // The shape bar sits over the bottom of the eye.
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(16, heroHeight - 16, 16, 0),
+                    child: _ShapeBar(
+                      selected: shape,
+                      scanned: widget.profile.eyeShape,
+                      onSelected: _chooseShape,
                     ),
                   ),
                 ],
               ),
-            );
-
-            return Stack(
-              children: [
-                page,
-                // Once the eye has scrolled away, the status bar gets the
-                // page's colour, so the clock never sits on the cards.
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  right: 0,
-                  height: statusBar,
-                  child: IgnorePointer(
-                    child: ListenableBuilder(
-                      listenable: _page,
-                      builder: (context, _) {
-                        final offset = _page.hasClients ? _page.offset : 0.0;
-                        final shown =
-                            ((offset - barMeetsStatusBar) / 16).clamp(0.0, 1.0);
-                        return ColoredBox(
-                          color: GlowColors.background.withValues(alpha: shown),
-                        );
-                      },
-                    ),
-                  ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _pageInset),
+                child: _TipPair(tips: shape.tips(s)),
+              ),
+              const SizedBox(height: 12),
+              _StyleCards(
+                shape: shape,
+                active: _active,
+                viewportWidth: width,
+                controller: _cards,
+                onShow: _showCard,
+                onPractice: _practice,
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _pageInset),
+                child: _ProportionCard(
+                  proportion: proportion,
+                  style: style,
+                  onChanged: (value) => setState(() => _proportion = value),
                 ),
-              ],
-            );
-          },
-        ),
-      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

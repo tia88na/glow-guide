@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +15,7 @@ import '../../widgets/dashed_path.dart';
 import '../../widgets/face_zone_chart.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/product_swatch.dart';
+import '../../widgets/round_mirror.dart';
 import '../../widgets/whole_words_text.dart';
 import 'step_camera_placeholder.dart';
 import 'step_list_sheet.dart';
@@ -684,11 +684,6 @@ class _EdgeFadesState extends State<_EdgeFades> {
   }
 }
 
-/// Where the ring and the mirror sit in the square, as on the canvas: the
-/// ring's centre line at 168 of 350 from the middle, the mirror 312 across.
-const _ringRadius = 168 / 350;
-const _mirrorShare = 312 / 350;
-
 /// The face chart's framing in the mirror: forehead to chin, ears at the
 /// edges.
 const _chartViewport = Rect.fromLTWH(15, 70, 360, 360);
@@ -722,8 +717,8 @@ class _Mirror extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final size = constraints.maxWidth;
-          final ringTop = size * (0.5 - _ringRadius);
-          final ringBottom = size * (0.5 + _ringRadius);
+          final ringTop = size * (0.5 - mirrorRingRadius);
+          final ringBottom = size * (0.5 + mirrorRingRadius);
 
           final Widget face = onFace
               ? cameraView(context, step)
@@ -742,12 +737,12 @@ class _Mirror extends StatelessWidget {
             children: [
               Positioned.fill(
                 child: RepaintBoundary(
-                  child: CustomPaint(painter: _RingPainter(timer)),
+                  child: CustomPaint(painter: MirrorRingPainter(timer)),
                 ),
               ),
               Center(
                 child: SizedBox.square(
-                  dimension: size * _mirrorShare,
+                  dimension: size * mirrorShare,
                   child: DecoratedBox(
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
@@ -782,7 +777,7 @@ class _Mirror extends StatelessWidget {
                 ),
               ),
               if (seconds != null)
-                _OnRing(
+                OnMirrorRing(
                   top: ringTop,
                   child: _TimerChip(
                     timer: timer,
@@ -791,9 +786,9 @@ class _Mirror extends StatelessWidget {
                   ),
                 ),
               if (!onFace)
-                _OnRing(
+                OnMirrorRing(
                   top: ringBottom,
-                  child: _RingChip(
+                  child: MirrorRingChip(
                     leading: const GlowLineIcon(
                       GlowIconShape.faceOval,
                       size: 14,
@@ -809,76 +804,6 @@ class _Mirror extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Centres [child] on the ring's line at height [top].
-class _OnRing extends StatelessWidget {
-  const _OnRing({required this.top, required this.child});
-
-  final double top;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: top,
-      child: FractionalTranslation(
-        translation: const Offset(0, -0.5),
-        child: Center(child: child),
-      ),
-    );
-  }
-}
-
-/// The track round the mirror, and the share of the step's time gone,
-/// clockwise from the top with a knob at its end.
-class _RingPainter extends CustomPainter {
-  _RingPainter(this.progress) : super(repaint: progress);
-
-  final Animation<double> progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final centre = size.center(Offset.zero);
-    final radius = size.width * _ringRadius;
-    final width = math.max(4.0, size.width * 6 / 350);
-    Paint line(Color color) => Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(centre, radius, line(GlowColors.outlineStrong));
-    final value = progress.value;
-    if (value <= 0) return;
-
-    final sweep = 2 * math.pi * value;
-    canvas.drawArc(
-      Rect.fromCircle(center: centre, radius: radius),
-      -math.pi / 2,
-      sweep,
-      false,
-      line(GlowColors.primary),
-    );
-    final angle = sweep - math.pi / 2;
-    final knob = centre + Offset(math.cos(angle), math.sin(angle)) * radius;
-    canvas
-      ..drawCircle(knob, 7, Paint()..color = Colors.white)
-      ..drawCircle(
-        knob,
-        7,
-        Paint()
-          ..color = GlowColors.primary
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3,
-      );
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter oldDelegate) =>
-      oldDelegate.progress != progress;
 }
 
 /// The step's time on top of the ring: how long it takes before the user
@@ -905,7 +830,7 @@ class _TimerChip extends StatelessWidget {
       builder: (context, _) {
         final value = timer.value;
         if (value <= 0 && !dark) {
-          return _RingChip(
+          return MirrorRingChip(
             semanticLabel: s.step.takesAbout(stepDurationSpoken(s, seconds)),
             leading: const GlowLineIcon(
               GlowIconShape.clock,
@@ -917,14 +842,14 @@ class _TimerChip extends StatelessWidget {
           );
         }
         if (value >= 1) {
-          return _RingChip(
+          return MirrorRingChip(
             dark: dark,
             semanticLabel: s.step.timeUp,
             children: [TextSpan(text: s.step.timeUp)],
           );
         }
         final left = ((1 - value) * seconds).ceil();
-        return _RingChip(
+        return MirrorRingChip(
           dark: dark,
           semanticLabel: s.step.timeLeftSpoken(left),
           children: [
@@ -940,71 +865,6 @@ class _TimerChip extends StatelessWidget {
         );
       },
     );
-  }
-}
-
-/// A pill sitting on the ring: white with a hairline, or dark.
-class _RingChip extends StatelessWidget {
-  const _RingChip({
-    required this.children,
-    this.semanticLabel,
-    this.leading,
-    this.dark = false,
-  });
-
-  final List<InlineSpan> children;
-
-  /// What a screen reader says; null keeps the chip out of its way.
-  final String? semanticLabel;
-
-  final Widget? leading;
-  final bool dark;
-
-  @override
-  Widget build(BuildContext context) {
-    final leading = this.leading;
-    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
-          height: 1.3,
-          fontWeight: FontWeight.w600,
-          color: dark ? Colors.white : GlowColors.ink,
-          fontFeatures: const [ui.FontFeature.tabularFigures()],
-        );
-
-    final chip = DecoratedBox(
-      decoration: BoxDecoration(
-        color: dark ? GlowColors.night : GlowColors.surface,
-        borderRadius: BorderRadius.circular(15),
-        border: dark ? null : Border.all(color: GlowColors.outlineStrong),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 30),
-        child: Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            leading == null ? 13 : 10,
-            5,
-            13,
-            5,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (leading != null) ...[leading, const SizedBox(width: 6)],
-              Flexible(
-                child: Text.rich(
-                  TextSpan(children: children),
-                  textAlign: TextAlign.center,
-                  style: style,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    final semanticLabel = this.semanticLabel;
-    if (semanticLabel == null) return ExcludeSemantics(child: chip);
-    return Semantics(label: semanticLabel, excludeSemantics: true, child: chip);
   }
 }
 
