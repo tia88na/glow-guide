@@ -47,6 +47,13 @@ abstract class PrivacyStrings {
   /// In place of [historyValue] when the user has done no look yet.
   String get noHistory;
 
+  /// The looks the user saved.
+  String get saved;
+
+  /// Under it: "4 görünüm" / "4 looks"; "Henüz yok" / "Nothing yet" for
+  /// none.
+  String savedCount(int count);
+
   /// The button at the end of a row.
   String get delete;
 
@@ -56,6 +63,7 @@ abstract class PrivacyStrings {
   String get deleteProductsSpoken;
   String get deleteProgressSpoken;
   String get deleteHistorySpoken;
+  String get deleteSavedSpoken;
 
   /// Heading over what the app never keeps.
   String get neverKept;
@@ -101,6 +109,11 @@ abstract class PrivacyStrings {
 
   String get deleteHistoryTitle;
   String get deleteHistoryText;
+  String get deleteSavedTitle;
+
+  /// "Kaydettiğin 4 görünüm listenden çıkar; görünümler silinmez." / "Your
+  /// 4 saved looks leave your list; the looks themselves stay."
+  String deleteSavedText(int count);
 
   /// The last sentence of each sheet.
   String get cannotUndo;
@@ -113,8 +126,9 @@ abstract class PrivacyStrings {
   String get productsDeleted;
   String get progressDeleted;
   String get historyDeleted;
+  String get savedDeleted;
 
-  // The privacy page: a lead, then six topics with a title and a line.
+  // The privacy page: a lead, then seven topics with a title and a line.
 
   String get privacyTitle;
   String get privacyLead;
@@ -126,6 +140,8 @@ abstract class PrivacyStrings {
   String get productsTopicText;
   String get historyTopic;
   String get historyTopicText;
+  String get savedTopic;
+  String get savedTopicText;
   String get accountTopic;
   String get accountTopicText;
   String get trackingTopic;
@@ -179,6 +195,11 @@ class PrivacyStringsTr extends PrivacyStrings {
   @override
   String get noHistory => 'Henüz yok';
   @override
+  String get saved => 'Kaydettiklerin';
+  @override
+  String savedCount(int count) =>
+      count == 0 ? 'Henüz yok' : '$count${nbsp}görünüm';
+  @override
   String get delete => 'Sil';
   @override
   String get deleteFaceSpoken => 'Yüz profilini sil';
@@ -188,6 +209,8 @@ class PrivacyStringsTr extends PrivacyStrings {
   String get deleteProgressSpoken => 'Kaldığın yeri sil';
   @override
   String get deleteHistorySpoken => 'Yaptıklarını sil';
+  @override
+  String get deleteSavedSpoken => 'Kaydettiklerini sil';
   @override
   String get neverKept => 'Hiç tutulmayanlar';
   @override
@@ -212,9 +235,10 @@ class PrivacyStringsTr extends PrivacyStrings {
   String get deleteAllTitle => 'Tüm verilerin silinsin mi?';
   @override
   String deleteAllText(int products) => products == 0
-      ? 'Yüz profilin, kaldığın yer ve yaptıkların bu telefondan silinir.'
-      : 'Yüz profilin, $products$nbspürünün, kaldığın yer ve yaptıkların bu '
-          'telefondan silinir.';
+      ? 'Yüz profilin, kaldığın yer, yaptıkların ve kaydettiklerin bu '
+          'telefondan silinir.'
+      : 'Yüz profilin, $products$nbspürünün, kaldığın yer, yaptıkların ve '
+          'kaydettiklerin bu telefondan silinir.';
   @override
   String get deleteAllAfter =>
       'Sonra uygulama ilk açılıştaki gibi baştan başlar.';
@@ -242,6 +266,13 @@ class PrivacyStringsTr extends PrivacyStrings {
   String get deleteHistoryText => 'Hangi görünümü ne zaman ve kaç dakikada '
       'yaptığın bu telefondan silinir; görünümler ve kaldığın yer silinmez.';
   @override
+  String get deleteSavedTitle => 'Kaydettiklerin silinsin mi?';
+  @override
+  String deleteSavedText(int count) => count == 1
+      ? 'Kaydettiğin görünüm listenden çıkar; görünümün kendisi silinmez.'
+      : 'Kaydettiğin $count${nbsp}görünüm listenden çıkar; görünümler '
+          'silinmez.';
+  @override
   String get cannotUndo => 'Bu geri alınamaz.';
   @override
   String get cancel => 'Vazgeç';
@@ -253,6 +284,8 @@ class PrivacyStringsTr extends PrivacyStrings {
   String get progressDeleted => 'Kaldığın yer silindi.';
   @override
   String get historyDeleted => 'Yaptıkların silindi.';
+  @override
+  String get savedDeleted => 'Kaydettiklerin silindi.';
   @override
   String get privacyTitle => 'Gizlilik';
   @override
@@ -279,6 +312,11 @@ class PrivacyStringsTr extends PrivacyStrings {
   @override
   String get historyTopicText => 'Hangi görünümü ne zaman ve kaç dakikada '
       'yaptığın da bu telefonda durur, bize gönderilmez. Fotoğraf tutulmaz.';
+  @override
+  String get savedTopic => 'Kaydettiklerin';
+  @override
+  String get savedTopicText =>
+      'Kaydettiğin görünümler de bu telefonda durur, bize gönderilmez.';
   @override
   String get accountTopic => 'Hesap yok';
   @override
@@ -358,6 +396,14 @@ class PrivacyStringsEn extends PrivacyStrings {
   @override
   String get noHistory => 'Nothing yet';
   @override
+  String get saved => 'Your saved looks';
+  @override
+  String savedCount(int count) => switch (count) {
+        0 => 'Nothing yet',
+        1 => '1${nbsp}look',
+        _ => '$count${nbsp}looks',
+      };
+  @override
   String get delete => 'Delete';
   @override
   String get deleteFaceSpoken => 'Delete your face profile';
@@ -367,6 +413,8 @@ class PrivacyStringsEn extends PrivacyStrings {
   String get deleteProgressSpoken => 'Delete where you left off';
   @override
   String get deleteHistorySpoken => 'Delete your history';
+  @override
+  String get deleteSavedSpoken => 'Delete your saved looks';
   @override
   String get neverKept => 'Never kept';
   @override
@@ -391,12 +439,13 @@ class PrivacyStringsEn extends PrivacyStrings {
   String get deleteAllTitle => 'Delete all your data?';
   @override
   String deleteAllText(int products) => switch (products) {
-        0 => 'Your face profile, where you left off and your history are '
-            'deleted from this phone.',
-        1 => 'Your face profile, your product, where you left off and your '
-            'history are deleted from this phone.',
+        0 => 'Your face profile, where you left off, your history and your '
+            'saved looks are deleted from this phone.',
+        1 => 'Your face profile, your product, where you left off, your '
+            'history and your saved looks are deleted from this phone.',
         _ => 'Your face profile, your $products${nbsp}products, where you left '
-            'off and your history are deleted from this phone.',
+            'off, your history and your saved looks are deleted from this '
+            'phone.',
       };
   @override
   String get deleteAllAfter =>
@@ -427,6 +476,13 @@ class PrivacyStringsEn extends PrivacyStrings {
       'took are deleted from this phone; the looks and where you left off '
       'stay.';
   @override
+  String get deleteSavedTitle => 'Delete your saved looks?';
+  @override
+  String deleteSavedText(int count) => count == 1
+      ? 'Your saved look leaves your list; the look itself stays.'
+      : 'Your $count${nbsp}saved looks leave your list; the looks themselves '
+          'stay.';
+  @override
   String get cannotUndo => 'This can’t be undone.';
   @override
   String get cancel => 'Cancel';
@@ -438,6 +494,8 @@ class PrivacyStringsEn extends PrivacyStrings {
   String get progressDeleted => 'Progress forgotten.';
   @override
   String get historyDeleted => 'History deleted.';
+  @override
+  String get savedDeleted => 'Saved looks deleted.';
   @override
   String get privacyTitle => 'Privacy';
   @override
@@ -465,6 +523,11 @@ class PrivacyStringsEn extends PrivacyStrings {
   String get historyTopicText => 'When you did each look and how long it '
       'took stay on this phone too, and aren’t sent to us. No photos are '
       'kept.';
+  @override
+  String get savedTopic => 'Your saved looks';
+  @override
+  String get savedTopicText =>
+      'The looks you save stay on this phone too, and aren’t sent to us.';
   @override
   String get accountTopic => 'No account';
   @override

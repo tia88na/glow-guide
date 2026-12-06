@@ -278,11 +278,16 @@ class _StepScreenState extends State<StepScreen>
   LookRun _run({int? reached}) {
     final stepTimes = _clock.stepTimes;
     _clock.stepOpened(null);
+    final end = reached ?? widget.look.stepCount;
     return LookRun(
       done: {..._done},
       onFaceTime: _clock.onFaceTime,
       stepTimes: stepTimes,
       reached: reached,
+      leftOut: {
+        for (final index in _doable)
+          if (index < end && !_done.contains(index)) index,
+      },
     );
   }
 

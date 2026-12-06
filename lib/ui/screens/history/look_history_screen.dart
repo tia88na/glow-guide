@@ -608,10 +608,11 @@ class _TimeChartPainter extends CustomPainter {
       oldDelegate.suggestedStyle != suggestedStyle;
 }
 
-enum _StepState { done, skipped, notReached }
+enum _StepState { done, skipped, notDone }
 
 /// The last time's steps: a bar for the time each took, or that it was
-/// skipped for want of a product, or not reached.
+/// skipped for want of a product, or not done: not reached, or gone past
+/// though the user had the product.
 class _StepsCard extends StatelessWidget {
   const _StepsCard({required this.look, required this.session});
 
@@ -648,8 +649,8 @@ class _StepsCard extends StatelessWidget {
         (
           name: step.category.label(s),
           seconds: index < seconds.length ? seconds[index] : null,
-          state: index >= session.reached
-              ? _StepState.notReached
+          state: index >= session.reached || session.leftOut.contains(index)
+              ? _StepState.notDone
               : seconds[index] == null
                   ? _StepState.skipped
                   : _StepState.done,
@@ -719,10 +720,10 @@ class _StepsCard extends StatelessWidget {
                   h.skipped,
                   style: valueStyle?.copyWith(color: GlowColors.accentDeep),
                 );
-              case _StepState.notReached:
-                spoken = h.notReached;
+              case _StepState.notDone:
+                spoken = h.notDone;
                 rest = Text(
-                  h.notReached,
+                  h.notDone,
                   style: valueStyle?.copyWith(color: GlowColors.inkFaint),
                 );
             }

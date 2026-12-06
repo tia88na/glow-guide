@@ -12,6 +12,7 @@ class LookSession {
     required this.stepSeconds,
     this.onFace = true,
     this.finished = true,
+    this.leftOut = const {},
   });
 
   final String lookId;
@@ -20,7 +21,8 @@ class LookSession {
   final DateTime at;
 
   /// The seconds each step took, in the look's order, up to the step the
-  /// user stopped at; null for a step skipped for want of a product.
+  /// user stopped at; null for a step skipped for want of a product, or
+  /// one of [leftOut].
   final List<int?> stepSeconds;
 
   /// The user did the look on their own face, not only watched it on the
@@ -30,6 +32,10 @@ class LookSession {
   /// The user went through every step; false when they stopped after the
   /// steps in [stepSeconds].
   final bool finished;
+
+  /// The steps null in [stepSeconds] that the user had the product for
+  /// but went past: they did not do them, though nothing stopped them.
+  final Set<int> leftOut;
 
   /// How far the user got: the steps done or skipped.
   int get reached => stepSeconds.length;
@@ -173,9 +179,10 @@ List<LookRecord> lookRecords(List<Look> looks, List<LookSession> sessions) {
 
 /// [run] of [look], finished or left halfway [at], as the history keeps
 /// it: each step the user did with the time it took, the steps skipped
-/// null, up to the step they stopped at for a run left halfway. When the
-/// run went on from [before], a time left halfway, the steps done then
-/// keep their time.
+/// null, up to the step they stopped at for a run left halfway; those the
+/// user went past though they had the product are [LookSession.leftOut].
+/// When the run went on from [before], a time left halfway, the steps done
+/// then keep their time.
 ///
 /// A step the run has no time for counts its estimate. A run with no time
 /// for any step, from before the step screen timed each one, shares its
@@ -213,14 +220,19 @@ LookSession sessionFromRun(
     return estimate(index);
   }
 
+  final stepSeconds = [
+    for (var index = 0; index < reached; index++)
+      earlier(index) ?? (run.done.contains(index) ? seconds(index) : null),
+  ];
   return LookSession(
     lookId: look.id,
     at: at,
-    stepSeconds: [
-      for (var index = 0; index < reached; index++)
-        earlier(index) ?? (run.done.contains(index) ? seconds(index) : null),
-    ],
+    stepSeconds: stepSeconds,
     onFace: run.onFace || (before?.onFace ?? false),
     finished: run.finished,
+    leftOut: {
+      for (final index in {...run.leftOut, ...?before?.leftOut})
+        if (index < reached && stepSeconds[index] == null) index,
+    },
   );
 }

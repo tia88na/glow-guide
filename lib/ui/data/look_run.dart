@@ -6,6 +6,7 @@ class LookRun {
     this.onFaceTime = Duration.zero,
     this.stepTimes = const {},
     this.reached,
+    this.leftOut = const {},
   });
 
   /// Indexes of the steps the user finished, in the look's step list.
@@ -25,6 +26,12 @@ class LookRun {
   /// [LookProgress.doneSteps] counts them. Null for a run that went to the
   /// end.
   final int? reached;
+
+  /// Of the steps up to where the run ended, those the user went past
+  /// without finishing though they had the product, say by picking a later
+  /// step from the list of steps. A step skipped for want of a product is
+  /// not among them.
+  final Set<int> leftOut;
 
   /// The user went to the end of the look.
   bool get finished => reached == null;

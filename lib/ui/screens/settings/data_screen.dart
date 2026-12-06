@@ -35,10 +35,12 @@ class DataScreen extends StatefulWidget {
     this.productCount = 0,
     this.progress,
     this.history = const [],
+    this.savedCount = 0,
     this.onDeleteProfile,
     this.onDeleteProducts,
     this.onDeleteProgress,
     this.onDeleteHistory,
+    this.onDeleteSaved,
     this.onDeleteAll,
     this.appVersion,
   });
@@ -55,10 +57,14 @@ class DataScreen extends StatefulWidget {
   /// Every time the user did a look: the history.
   final List<LookSession> history;
 
+  /// How many looks the user saved.
+  final int savedCount;
+
   final VoidCallback? onDeleteProfile;
   final VoidCallback? onDeleteProducts;
   final VoidCallback? onDeleteProgress;
   final VoidCallback? onDeleteHistory;
+  final VoidCallback? onDeleteSaved;
 
   /// "Hepsini sil": the caller deletes everything and starts the app over
   /// from its first screen. The button is disabled while this is null.
@@ -76,11 +82,13 @@ class _DataScreenState extends State<DataScreen> {
   bool _productsGone = false;
   bool _progressGone = false;
   bool _historyGone = false;
+  bool _savedGone = false;
 
   FaceProfile? get _profile => _profileGone ? null : widget.profile;
   int get _productCount => _productsGone ? 0 : widget.productCount;
   LookProgress? get _progress => _progressGone ? null : widget.progress;
   List<LookSession> get _history => _historyGone ? const [] : widget.history;
+  int get _savedCount => _savedGone ? 0 : widget.savedCount;
 
   /// Asks on a sheet whether to delete; true once the user confirms.
   Future<bool> _confirm({
@@ -177,6 +185,19 @@ class _DataScreenState extends State<DataScreen> {
     _deleted(s.historyDeleted);
   }
 
+  Future<void> _deleteSaved() async {
+    final s = GlowStrings.of(context).privacy;
+    final yes = await _confirm(
+      title: s.deleteSavedTitle,
+      lines: ['${s.deleteSavedText(_savedCount)} ${s.cannotUndo}'],
+      button: s.delete,
+    );
+    if (!yes || !mounted) return;
+    widget.onDeleteSaved?.call();
+    setState(() => _savedGone = true);
+    _deleted(s.savedDeleted);
+  }
+
   Future<void> _deleteAll() async {
     final s = GlowStrings.of(context).privacy;
     final yes = await _confirm(
@@ -200,6 +221,7 @@ class _DataScreenState extends State<DataScreen> {
     final progress = _progress;
     final productCount = _productCount;
     final history = _history;
+    final savedCount = _savedCount;
     final appVersion = widget.appVersion;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -296,6 +318,18 @@ class _DataScreenState extends State<DataScreen> {
                           : _DeleteButton(
                               spoken: p.deleteHistorySpoken,
                               onPressed: _deleteHistory,
+                            ),
+                      trailingWidth: _DeleteButton.width(context),
+                    ),
+                    SettingsRow(
+                      leading: const SettingsTile.icon(GlowIconShape.heart),
+                      title: p.saved,
+                      subtitle: p.savedCount(savedCount),
+                      trailing: savedCount == 0
+                          ? null
+                          : _DeleteButton(
+                              spoken: p.deleteSavedSpoken,
+                              onPressed: _deleteSaved,
                             ),
                       trailingWidth: _DeleteButton.width(context),
                     ),

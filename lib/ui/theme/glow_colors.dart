@@ -18,6 +18,10 @@ abstract final class GlowColors {
   /// Body text.
   static const inkSoft = Color(0xFF5A4D48);
 
+  /// Body text on the drawn skin: a shade darker than [inkSoft], which
+  /// fails 4.5:1 where the skin is darkest (5.2:1 there).
+  static const inkOnSkin = Color(0xFF4F433E);
+
   /// Small labels. Darker than the canvas grey, which fails 4.5:1 on white.
   static const inkFaint = Color(0xFF75675F);
 

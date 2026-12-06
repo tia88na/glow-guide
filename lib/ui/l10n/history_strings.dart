@@ -103,8 +103,9 @@ abstract class HistoryStrings {
   String get skipped;
   String get skippedSpoken;
 
-  /// A step after the one the user stopped at.
-  String get notReached;
+  /// A step the user did not do: one after where they stopped, or one
+  /// they went past though they had its product.
+  String get notDone;
 
   /// "Sıradaki hedef: 8/8".
   String nextGoal(int steps);
@@ -244,7 +245,7 @@ class HistoryStringsTr extends HistoryStrings {
   @override
   String get skippedSpoken => 'atlandı, ürünün yoktu';
   @override
-  String get notReached => 'yapılmadı';
+  String get notDone => 'yapılmadı';
 
   @override
   String nextGoal(int steps) => 'Sıradaki hedef: $steps/$steps';
@@ -432,7 +433,7 @@ class HistoryStringsEn extends HistoryStrings {
   @override
   String get skippedSpoken => 'skipped, no product';
   @override
-  String get notReached => 'not done';
+  String get notDone => 'not done';
 
   @override
   String nextGoal(int steps) => 'Next goal: $steps/$steps';

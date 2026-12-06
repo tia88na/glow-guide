@@ -410,8 +410,8 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
   }
 
   /// The settings from the menu, with the mock products, Clean Girl left
-  /// at its third step and the mock history on the data page. Deleting
-  /// there changes nothing the menu keeps.
+  /// at its third step, the mock history and the mock saved looks on the
+  /// data page. Deleting there changes nothing the menu keeps.
   Future<void> _openMenuSettings() async {
     final bundled = await _bundledLooks();
     if (bundled == null || !mounted) return;
@@ -430,6 +430,7 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
         doneSteps: 2,
       ),
       history: () => mockSessions(DateTime.now()),
+      savedCount: () => mockSavedLooks.length,
     );
   }
 
@@ -517,10 +518,10 @@ Look _cleanGirl(List<Look> looks) => looks.firstWhere(
 /// The settings page over the screen of [context], with the language page,
 /// the face profile and the data page behind its rows. The language picked
 /// there goes to [language], which the app listens to. The data page reads
-/// [productCount], [progress] and [history] each time it opens; "Tüm
-/// verilerimi sil" calls [onStartOver]. "Kaydet" on the face's page keeps
-/// what was changed there while the settings are open; the menu's other
-/// screens keep the sample face.
+/// [productCount], [progress], [history] and [savedCount] each time it
+/// opens; "Tüm verilerimi sil" calls [onStartOver]. "Kaydet" on the face's
+/// page keeps what was changed there while the settings are open; the
+/// menu's other screens keep the sample face.
 void _openSettings(
   BuildContext context, {
   required ValueNotifier<GlowLanguage?> language,
@@ -529,9 +530,11 @@ void _openSettings(
   required int Function() productCount,
   required LookProgress? Function() progress,
   required List<LookSession> Function() history,
+  required int Function() savedCount,
   VoidCallback? onDeleteProducts,
   VoidCallback? onDeleteProgress,
   VoidCallback? onDeleteHistory,
+  VoidCallback? onDeleteSaved,
 }) {
   final navigator = Navigator.of(context);
   final face = ValueNotifier<FaceProfile>(mockFaceProfile);
@@ -570,9 +573,11 @@ void _openSettings(
             productCount: productCount(),
             progress: progress(),
             history: history(),
+            savedCount: savedCount(),
             onDeleteProducts: onDeleteProducts,
             onDeleteProgress: onDeleteProgress,
             onDeleteHistory: onDeleteHistory,
+            onDeleteSaved: onDeleteSaved,
             onDeleteAll: onStartOver,
             appVersion: _appVersion,
           ),
@@ -778,11 +783,9 @@ class _MainTabsState extends State<_MainTabs> {
     ),
   );
 
-  /// The looks the user saved, by id, the last saved first. Red Lip, saved
-  /// first, is the one the history suggests: the user has not tried it.
-  final _saved = ValueNotifier<List<String>>(
-    const ['messy_look', 'clean_girl', 'smokey_eye', 'red_lip'],
-  );
+  /// The looks the user saved, by id, the last saved first; at first the
+  /// mock ones.
+  final _saved = ValueNotifier<List<String>>(mockSavedLooks);
 
   /// Every time the user did a look, the oldest first: the mock history,
   /// then each look finished or left halfway on the step screen.
@@ -1251,9 +1254,11 @@ class _MainTabsState extends State<_MainTabs> {
                 productCount: () => _products.value.length,
                 progress: () => _progressIn(GlowStrings.of(context).language),
                 history: () => _sessions.value,
+                savedCount: () => _saved.value.length,
                 onDeleteProducts: () => _products.value = const [],
                 onDeleteProgress: () => _progress.value = null,
                 onDeleteHistory: () => _sessions.value = const [],
+                onDeleteSaved: () => _saved.value = const [],
               ),
             ),
         };

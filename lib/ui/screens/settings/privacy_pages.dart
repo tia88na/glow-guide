@@ -10,8 +10,9 @@ import '../../widgets/glow_round_button.dart';
 import '../../widgets/whole_words_text.dart';
 import 'settings_list.dart';
 
-/// "Gizlilik": what the app does with the camera, the face, the products
-/// and the history, in six short topics. Opened from "Verilerin".
+/// "Gizlilik": what the app does with the camera, the face, the products,
+/// the history and the saved looks, in seven short topics. Opened from
+/// "Verilerin".
 class PrivacyNoticeScreen extends StatelessWidget {
   const PrivacyNoticeScreen({super.key});
 
@@ -26,6 +27,7 @@ class PrivacyNoticeScreen extends StatelessWidget {
         (GlowIconShape.faceOval, p.faceTopic, p.faceTopicText),
         (GlowIconShape.lipstick, p.productsTopic, p.productsTopicText),
         (GlowIconShape.calendar, p.historyTopic, p.historyTopicText),
+        (GlowIconShape.heart, p.savedTopic, p.savedTopicText),
         (GlowIconShape.person, p.accountTopic, p.accountTopicText),
         (GlowIconShape.eyeOff, p.trackingTopic, p.trackingTopicText),
       ],

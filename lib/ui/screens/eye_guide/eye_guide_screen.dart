@@ -299,10 +299,12 @@ class _Hero extends StatelessWidget {
         letterSpacing: -0.26,
       );
 
+  /// The line sits on the skin, darker than the page at the caption's end.
   static TextStyle? _lineStyle(TextTheme text) => text.bodyMedium?.copyWith(
         fontSize: 13,
         height: 1.35,
         fontWeight: FontWeight.w500,
+        color: GlowColors.inkOnSkin,
       );
 
   /// The line under the title: "Badem göz · Kedi gözü".

@@ -415,3 +415,7 @@ List<LookSession> mockSessions(DateTime now) {
     ),
   ];
 }
+
+/// The looks the user saved, by id, the last saved first. Red Lip, saved
+/// first, is the one the history suggests: the user has not tried it.
+const mockSavedLooks = ['messy_look', 'clean_girl', 'smokey_eye', 'red_lip'];
