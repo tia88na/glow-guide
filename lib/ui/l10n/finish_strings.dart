@@ -35,6 +35,14 @@ abstract class FinishStrings {
   /// The same after watching: the step is skipped when the user does it.
   String get willSkip;
 
+  /// Under a step the user had the product for but went past, say by
+  /// picking a later step from the list of steps, after a look done on the
+  /// face.
+  String get notDone;
+
+  /// The same after watching the look on the mannequin.
+  String get notWatched;
+
   /// The button on such a row.
   String get add;
 
@@ -75,6 +83,10 @@ class FinishStringsTr extends FinishStrings {
   @override
   String get willSkip => 'Ürünün yok, atlanır';
   @override
+  String get notDone => 'Yapılmadı';
+  @override
+  String get notWatched => 'İzlenmedi';
+  @override
   String get add => 'Ekle';
   @override
   String addSpoken(String category) => '$category ekle';
@@ -109,6 +121,10 @@ class FinishStringsEn extends FinishStrings {
   String get skipped => 'No product, skipped';
   @override
   String get willSkip => 'No product, will be skipped';
+  @override
+  String get notDone => 'Not done';
+  @override
+  String get notWatched => 'Not watched';
   @override
   String get add => 'Add';
   @override

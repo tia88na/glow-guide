@@ -21,10 +21,10 @@ import '../../widgets/mannequin_face.dart';
 import '../../widgets/whole_words_text.dart';
 
 /// The page after a look's last step: the look's name with how it went,
-/// and its steps in a card, each done, open, or skipped for want of a
-/// product with a way to add one. After a look done on the face it leads
-/// home; after one watched on the mannequin it offers to start it on the
-/// face. Design B ("Özet kartı") on the canvas.
+/// and its steps in a card, each done, open, gone past, or skipped for
+/// want of a product with a way to add one. After a look done on the face
+/// it leads home; after one watched on the mannequin it offers to start
+/// it on the face. Design B ("Özet kartı") on the canvas.
 class LookFinishScreen extends StatelessWidget {
   const LookFinishScreen({
     super.key,
@@ -61,6 +61,15 @@ class LookFinishScreen extends StatelessWidget {
 
   /// The cross at the top; it closes the page when this is null.
   final VoidCallback? onClose;
+
+  /// Where the step at [index] stands after the run.
+  _RowState _rowState(int index, LookStep step) {
+    if (productForStep(step, products) == null) return _RowState.noProduct;
+    if (run.leftOut.contains(index)) return _RowState.leftOut;
+    return run.onFace && run.done.contains(index)
+        ? _RowState.done
+        : _RowState.open;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -102,11 +111,7 @@ class LookFinishScreen extends StatelessWidget {
                             _StepRow(
                               number: index + 1,
                               step: step,
-                              state: productForStep(step, products) == null
-                                  ? _RowState.noProduct
-                                  : run.onFace && run.done.contains(index)
-                                      ? _RowState.done
-                                      : _RowState.open,
+                              state: _rowState(index, step),
                               onFace: run.onFace,
                               onAdd: onAddProduct == null
                                   ? null
@@ -308,6 +313,12 @@ enum _RowState {
   /// Not done, or only watched: the step's number.
   open,
 
+  /// Gone past though the user had the product, say by picking a later
+  /// step from the list of steps: the number in a plain ring, as the list
+  /// of steps shows a step still to come, and "not done", or "not watched"
+  /// after watching.
+  leftOut,
+
   /// The user has no product for it: a dashed ring and "Ekle".
   noProduct,
 }
@@ -326,7 +337,8 @@ class _StepRow extends StatelessWidget {
   final _RowState state;
 
   /// The look was done on the face: a skipped step "was" skipped rather
-  /// than "will be".
+  /// than "will be", and one gone past was not done rather than not
+  /// watched.
   final bool onFace;
 
   final VoidCallback? onAdd;
@@ -337,9 +349,11 @@ class _StepRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final noProduct = state == _RowState.noProduct;
     final onAdd = this.onAdd;
-    final line = noProduct
-        ? (onFace ? s.finish.skipped : s.finish.willSkip)
-        : stepZoneText(s, step);
+    final line = switch (state) {
+      _RowState.noProduct => onFace ? s.finish.skipped : s.finish.willSkip,
+      _RowState.leftOut => onFace ? s.finish.notDone : s.finish.notWatched,
+      _RowState.done || _RowState.open => stepZoneText(s, step),
+    };
 
     final number = MediaQuery.withNoTextScaling(
       child: Text(
@@ -347,7 +361,11 @@ class _StepRow extends StatelessWidget {
         style: text.labelMedium?.copyWith(
           height: 1,
           fontWeight: FontWeight.w600,
-          color: noProduct ? GlowColors.inkFaint : GlowColors.accentDeep,
+          color: switch (state) {
+            _RowState.noProduct => GlowColors.inkFaint,
+            _RowState.leftOut => GlowColors.inkSoft,
+            _RowState.done || _RowState.open => GlowColors.accentDeep,
+          },
         ),
       ),
     );
@@ -370,6 +388,14 @@ class _StepRow extends StatelessWidget {
             decoration: const BoxDecoration(
               color: GlowColors.blushSoft,
               shape: BoxShape.circle,
+            ),
+            child: Center(child: number),
+          ),
+        _RowState.leftOut => DecoratedBox(
+            decoration: BoxDecoration(
+              color: GlowColors.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: GlowColors.outlineStrong),
             ),
             child: Center(child: number),
           ),
