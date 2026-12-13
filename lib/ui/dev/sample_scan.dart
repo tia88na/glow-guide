@@ -10,7 +10,8 @@ import '../screens/face_scan/face_scan_screen.dart';
 
 /// The face scan on sample progress: no face at first, then the traits one
 /// by one with a spell of low light halfway, and [onDone] once all four are
-/// found. Stands in for the camera side until it reports real progress.
+/// found. For the developer menu, to look at the scan screen with no face
+/// in front of the camera; the app runs the live scan.
 class SampleScan extends StatefulWidget {
   const SampleScan({
     super.key,
