@@ -20,6 +20,7 @@ import '../screens/welcome/welcome_screen.dart';
 import '../theme/glow_colors.dart';
 import '../widgets/glow_nav_bar.dart';
 import 'sample_scan.dart';
+import 'scan_probe.dart';
 
 /// [tr] or [en], whichever the app is in: the menu's own words. The menu is
 /// not part of the product, so they are not in l10n/.
@@ -169,6 +170,14 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
         _openSampleScan,
       ),
       (
+        t('Tarama ölçüleri', 'Scan measures'),
+        t(
+          'Canlı kamera: renk noktaları, oranlar, eşikler',
+          'Live camera: colour points, ratios, thresholds',
+        ),
+        _openScanProbe,
+      ),
+      (
         t('Yüzünü kur', 'Build your face'),
         t(
           'Kendim seçeyim: dört özelliği elle seç',
@@ -261,6 +270,12 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
       ),
     );
   }
+
+  /// The live scan's numbers on the camera, each next to its threshold:
+  /// for the phone checks and for tuning the scan.
+  void _openScanProbe() => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const ScanProbeScreen()),
+      );
 
   /// "Devam et" at the end of the menu's face pages: the menu keeps no
   /// face, so it says the one the user went on with.
