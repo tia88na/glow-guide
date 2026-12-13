@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../camera/guide_live_view.dart';
 import '../../../models/look.dart';
 import '../../data/labels.dart';
 import '../../l10n/glow_strings.dart';
@@ -7,7 +8,6 @@ import '../../theme/glow_colors.dart';
 import '../../widgets/glow_button_label.dart';
 import '../../widgets/glow_line_icon.dart';
 import '../../widgets/round_mirror.dart';
-import 'guide_camera_placeholder.dart';
 
 /// One step of the brow or lip guide: what the mirror marks on the face.
 enum MirrorGuideStep {
@@ -65,13 +65,12 @@ typedef GuideCameraBuilder = Widget Function(
   MirrorGuideStep step,
 );
 
-/// The mirror of [MirrorGuideView]. Until the camera is connected it is a
-/// drawn stand-in, the lines on the drawn face; connecting the camera is
-/// swapping this one line for the live view, the lines placed on the face
-/// it finds. Chips for the camera's state ("Yüzüne kilitlendi", "Canlı"
-/// on the canvas) come with it.
+/// The mirror of [MirrorGuideView]: the live picture with the step's guide
+/// lines placed on the face it finds, and a chip for the camera's state.
+/// (The drawn stand-in it replaced is still in
+/// guide_camera_placeholder.dart.)
 Widget guideCameraView(BuildContext context, MirrorGuideStep step) =>
-    GuideCameraPlaceholder(step: step);
+    GuideLiveView(step: step);
 
 /// The brow or the lip guide, one step at a time in a round mirror with the
 /// step's guide lines; its title and what to do under it, the product it

@@ -1,21 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'camera_page.dart';
+import 'ui/main_ui.dart' show GlowGuideUiApp;
 
-void main() => runApp(const GlowGuideApp());
-
-class GlowGuideApp extends StatelessWidget {
-  const GlowGuideApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'GlowGuide',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFC06A54)),
-      ),
-      home: const CameraPage(),
-    );
-  }
+/// The app: the UI's screens, with the live camera in the step screen, the
+/// brow and lip guides and the face scan.
+///
+/// To check the camera on its own, build lib/camera/camera_check_main.dart
+/// instead:
+///
+///     flutter build apk --debug -t lib/camera/camera_check_main.dart
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // The camera's picture and the face points are worked out for an upright
+  // phone; the app does not turn with it.
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  runApp(const GlowGuideUiApp());
 }

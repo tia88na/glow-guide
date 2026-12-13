@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../camera/step_live_view.dart';
 import '../../../models/look.dart';
 import '../../data/look_plan.dart';
 import '../../data/look_run.dart';
@@ -17,18 +18,17 @@ import '../../widgets/glow_line_icon.dart';
 import '../../widgets/product_swatch.dart';
 import '../../widgets/round_mirror.dart';
 import '../../widgets/whole_words_text.dart';
-import 'step_camera_placeholder.dart';
 import 'step_list_sheet.dart';
 
 /// What the mirror of [StepScreen] shows while the user applies [step] on
 /// their own face.
 typedef StepCameraBuilder = Widget Function(BuildContext context, LookStep step);
 
-/// The camera view of [StepScreen]. Until the camera is connected it is a
-/// drawn stand-in of the same shape; connecting the camera is swapping this
-/// one line for the live view.
+/// The camera view of [StepScreen]: the live picture with the step's zones
+/// on the user's face. (The drawn stand-in it replaced is still in
+/// step_camera_placeholder.dart.)
 Widget stepCameraView(BuildContext context, LookStep step) =>
-    StepCameraPlaceholder(step: step);
+    StepLiveView(step: step);
 
 /// A look one step at a time, in a round mirror: first on the drawn face
 /// with the step's zones marked, then on the user's own face while a timer

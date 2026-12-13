@@ -1,0 +1,372 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:mediapipe_face_mesh/mediapipe_face_mesh.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+/// Where the front camera and the face mesh are.
+enum FaceTrackerStatus {
+  /// Nothing is open: no screen needs the camera, or the app is in the
+  /// background.
+  idle,
+
+  /// Asking for the camera, opening it, loading the model.
+  starting,
+
+  /// Frames are flowing and every one goes through the face mesh.
+  running,
+
+  /// The user said no to the camera.
+  permissionDenied,
+
+  /// The phone has no camera the app can use.
+  noCamera,
+
+  /// Opening the camera or the model failed; [FaceTracker.error] says why.
+  failed,
+}
+
+/// One frame's face, ready to draw over the preview.
+///
+/// [points] are the face mesh landmarks (478 with the default model, the
+/// last ten on the irises), normalised to 0..1 in the frame as the preview
+/// shows it: upright and, on the front camera, mirrored like a mirror. A
+/// painter laid over the preview in the same box multiplies them by its
+/// size and they land on the face. Nothing else needs to be rotated,
+/// flipped or scaled.
+@immutable
+class FaceFrame {
+  const FaceFrame(this.points);
+
+  final List<Offset> points;
+}
+
+/// The front camera and the face mesh, shared by every live view.
+///
+/// Screens call [acquire] when a live view appears and [release] when it
+/// goes; the camera opens on the first and closes a moment after the last,
+/// so moving from one step to the next does not close and reopen it. The
+/// camera also closes while the app is in the background and reopens when
+/// it comes back.
+///
+/// The orientation rules follow the face mesh package's own example app:
+/// the frame goes to the pipeline with the rotation that makes the face
+/// upright, the results come back in that upright frame, and on Android's
+/// front camera they are mirrored once more to match the mirrored preview.
+/// The rotation is not applied a second time when reading the points: that
+/// was what turned the mesh a quarter on its side.
+class FaceTracker extends ChangeNotifier with WidgetsBindingObserver {
+  FaceTracker._();
+
+  /// The one tracker of the app.
+  static final instance = FaceTracker._();
+
+  FaceTrackerStatus _status = FaceTrackerStatus.idle;
+  FaceTrackerStatus get status => _status;
+
+  /// Why [status] is [FaceTrackerStatus.failed].
+  Object? get error => _error;
+  Object? _error;
+
+  /// The open camera, while [status] is [FaceTrackerStatus.running].
+  CameraController? get controller => _controller;
+  CameraController? _controller;
+
+  /// The face in the latest frame, or null when there is none. Painters
+  /// repaint from this alone, so the widgets around them do not rebuild at
+  /// the camera's frame rate.
+  final ValueNotifier<FaceFrame?> face = ValueNotifier<FaceFrame?>(null);
+
+  FaceMeshIsolatePipeline? _pipeline;
+  Future<void>? _starting;
+  Timer? _closeTimer;
+  int _users = 0;
+  bool _observing = false;
+  bool _backgrounded = false;
+  bool _busy = false;
+  bool _mirrorResults = false;
+
+  /// How long the camera stays open after the last live view goes, so a
+  /// live view that replaces another finds it still running.
+  static const _closeDelay = Duration(seconds: 2);
+
+  bool get _wanted => _users > 0 && !_backgrounded;
+
+  /// A live view needs the camera.
+  void acquire() {
+    _users++;
+    _closeTimer?.cancel();
+    _closeTimer = null;
+    if (!_observing) {
+      WidgetsBinding.instance.addObserver(this);
+      _observing = true;
+    }
+    if (_controller == null) unawaited(_start());
+  }
+
+  /// A live view no longer needs the camera.
+  void release() {
+    if (_users > 0) _users--;
+    if (_users == 0) {
+      _closeTimer?.cancel();
+      _closeTimer = Timer(_closeDelay, () => unawaited(_close()));
+    }
+  }
+
+  /// Tries again after [FaceTrackerStatus.failed] or
+  /// [FaceTrackerStatus.permissionDenied], for a "Try again" button.
+  void retry() {
+    if (_controller != null) return;
+    _setStatus(FaceTrackerStatus.idle);
+    if (_wanted) unawaited(_start());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _backgrounded = false;
+        if (_wanted && _controller == null) unawaited(_start());
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        // Android takes the camera away from apps in the background.
+        _backgrounded = true;
+        unawaited(_close());
+      case AppLifecycleState.inactive:
+        // Also fired by the permission dialog: keep going.
+        break;
+    }
+  }
+
+  Future<void> _start() async {
+    final running = _starting;
+    if (running != null) return running;
+    final starting = _open();
+    _starting = starting;
+    try {
+      await starting;
+    } finally {
+      _starting = null;
+    }
+    // Something changed while the camera was opening (the app went to the
+    // background and came back): open it now.
+    if (_wanted &&
+        _controller == null &&
+        _status == FaceTrackerStatus.idle) {
+      unawaited(_start());
+    }
+  }
+
+  Future<void> _open() async {
+    if (_controller != null) return;
+    _error = null;
+    _setStatus(FaceTrackerStatus.starting);
+
+    final permission = await Permission.camera.request();
+    if (!permission.isGranted) {
+      _setStatus(FaceTrackerStatus.permissionDenied);
+      return;
+    }
+    if (!_wanted) {
+      _setStatus(FaceTrackerStatus.idle);
+      return;
+    }
+
+    CameraController? controller;
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        _setStatus(FaceTrackerStatus.noCamera);
+        return;
+      }
+      final camera = cameras
+              .where((c) => c.lensDirection == CameraLensDirection.front)
+              .firstOrNull ??
+          cameras.first;
+
+      _pipeline ??= await FaceMeshIsolatePipeline.spawn<Object?>(
+        _createFaceMeshPipeline,
+        null,
+      );
+
+      controller = CameraController(
+        camera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+        imageFormatGroup: Platform.isIOS
+            ? ImageFormatGroup.bgra8888
+            : ImageFormatGroup.nv21,
+      );
+      await controller.initialize();
+
+      if (!_wanted) {
+        await controller.dispose();
+        _setStatus(FaceTrackerStatus.idle);
+        return;
+      }
+
+      _mirrorResults = !Platform.isIOS &&
+          camera.lensDirection == CameraLensDirection.front;
+      _controller = controller;
+      await controller.startImageStream(_onImage);
+      _setStatus(FaceTrackerStatus.running);
+    } catch (error) {
+      _error = error;
+      if (_controller == controller) _controller = null;
+      try {
+        await controller?.dispose();
+      } catch (_) {
+        // Already gone.
+      }
+      _setStatus(FaceTrackerStatus.failed);
+    }
+  }
+
+  Future<void> _close() async {
+    _closeTimer?.cancel();
+    _closeTimer = null;
+    final controller = _controller;
+    _controller = null;
+    face.value = null;
+    if (_status == FaceTrackerStatus.running ||
+        _status == FaceTrackerStatus.starting) {
+      _setStatus(FaceTrackerStatus.idle);
+    }
+    if (controller == null) return;
+    try {
+      if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+    } catch (_) {
+      // The stream may already have stopped with the camera.
+    }
+    await controller.dispose();
+  }
+
+  void _onImage(CameraImage image) {
+    final pipeline = _pipeline;
+    final controller = _controller;
+    if (pipeline == null || controller == null) return;
+    // One frame at a time: a frame waiting behind another makes the guide
+    // lag behind the face.
+    if (_busy || pipeline.isBusy) return;
+
+    final FaceMeshFrame? frame;
+    try {
+      frame = _toFrame(image);
+    } catch (_) {
+      // A buffer of the wrong size: skip it.
+      return;
+    }
+    if (frame == null) return;
+
+    _busy = true;
+    pipeline
+        .process(frame, rotationDegrees: _rotation(controller))
+        .then((result) {
+          if (_controller != controller) return;
+          final mesh = result.meshResult;
+          face.value = mesh == null || mesh.landmarks.length < 468
+              ? null
+              : FaceFrame([
+                  for (final landmark in mesh.landmarks)
+                    Offset(
+                      _mirrorResults ? 1 - landmark.x : landmark.x,
+                      landmark.y,
+                    ),
+                ]);
+        })
+        .catchError((Object _) {
+          // A frame the model could not read: wait for the next one.
+        })
+        .whenComplete(() => _busy = false);
+  }
+
+  /// The quarter turns that make the camera's frame upright, as the face
+  /// mesh package's example works them out.
+  static int _rotation(CameraController controller) {
+    final device = _deviceDegrees[controller.value.deviceOrientation] ?? 0;
+    if (Platform.isIOS) return device;
+    final sensor = controller.description.sensorOrientation;
+    if (controller.description.lensDirection == CameraLensDirection.front) {
+      return (sensor + device) % 360;
+    }
+    return (sensor - device + 360) % 360;
+  }
+
+  static const _deviceDegrees = {
+    DeviceOrientation.portraitUp: 0,
+    DeviceOrientation.landscapeLeft: 90,
+    DeviceOrientation.portraitDown: 180,
+    DeviceOrientation.landscapeRight: 270,
+  };
+
+  /// The camera frame in the form the face mesh reads, after the package's
+  /// example adapter.
+  static FaceMeshFrame? _toFrame(CameraImage image) {
+    final planes = image.planes;
+    if (planes.isEmpty) return null;
+
+    if (Platform.isIOS) {
+      final plane = planes.first;
+      return FaceMeshImage(
+        pixels: plane.bytes,
+        width: image.width,
+        height: image.height,
+        bytesPerRow: plane.bytesPerRow,
+        pixelFormat: FaceMeshPixelFormat.bgra,
+      );
+    }
+
+    if (image.width.isOdd || image.height.isOdd) return null;
+    if (planes.length == 1) {
+      final plane = planes.first;
+      return FaceMeshNv21Image.tryFromSinglePlane(
+        bytes: plane.bytes,
+        width: image.width,
+        height: image.height,
+        bytesPerRow: plane.bytesPerRow,
+      );
+    }
+    if (planes.length == 2) {
+      return FaceMeshNv21Image.tryFromYAndInterleavedVuPlanes(
+        width: image.width,
+        height: image.height,
+        yPlane: _plane(planes[0]),
+        vuPlane: _plane(planes[1]),
+      );
+    }
+    return FaceMeshNv21Image.tryFromYuv420Planes(
+      width: image.width,
+      height: image.height,
+      yPlane: _plane(planes[0]),
+      uPlane: _plane(planes[1]),
+      vPlane: _plane(planes[2]),
+    );
+  }
+
+  static FaceMeshImagePlane _plane(Plane plane) => FaceMeshImagePlane(
+        bytes: plane.bytes,
+        bytesPerRow: plane.bytesPerRow,
+        bytesPerPixel: plane.bytesPerPixel,
+      );
+
+  void _setStatus(FaceTrackerStatus status) {
+    if (_status == status) return;
+    _status = status;
+    notifyListeners();
+  }
+}
+
+/// Builds the pipeline inside the worker isolate. Top level, as
+/// [FaceMeshIsolatePipeline.spawn] needs.
+Future<FaceMeshInferencePipeline> _createFaceMeshPipeline(Object? _) async =>
+    FaceMeshInferencePipeline(
+      detector: await FaceDetectorProcessor.create(),
+      mesh: await FaceMeshProcessor.create(),
+    );

@@ -105,14 +105,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.7"
-  face_overlay:
-    dependency: "direct main"
-    description:
-      name: face_overlay
-      sha256: "073fe9b355f548dd2c7f6a515b44c1672e3e246b0ada9df6ae34bce45ab7cfab"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.1.0"
   fake_async:
     dependency: transitive
     description:

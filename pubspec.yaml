@@ -35,7 +35,6 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  face_overlay: ^0.1.0
   permission_handler: ^13.0.2
   mediapipe_face_mesh: ^3.4.0
   camera: ^0.12.2

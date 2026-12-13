@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../camera/scan_live_view.dart';
 import '../../models/look.dart';
 import '../data/face_scan_progress.dart';
 import '../data/labels.dart';
@@ -708,6 +709,7 @@ class _SampleScanState extends State<_SampleScan> {
   Widget build(BuildContext context) {
     return FaceScanScreen(
       progress: _stages[_stage].$1,
+      cameraView: const ScanLiveView(),
       onPickMyself: () {
         _timer?.cancel();
         widget.onPickMyself(_stages[_stage].$1);
