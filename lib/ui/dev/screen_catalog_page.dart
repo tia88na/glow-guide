@@ -19,6 +19,7 @@ import '../screens/step/step_screen.dart';
 import '../screens/welcome/welcome_screen.dart';
 import '../theme/glow_colors.dart';
 import '../widgets/glow_nav_bar.dart';
+import 'sample_scan.dart';
 
 /// [tr] or [en], whichever the app is in: the menu's own words. The menu is
 /// not part of the product, so they are not in l10n/.
@@ -146,18 +147,26 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
       (
         t('İlk açılış', 'Welcome'),
         t(
-          'Karşılama, kamera izni, örnek tarama',
-          'Welcome, camera permission, sample scan',
+          'Karşılama, kamera izni, canlı tarama',
+          'Welcome, camera permission, live scan',
         ),
         _startOver,
       ),
       (
         t('Yüz tarama', 'Face scan'),
         t(
-          'Oval, bulunan özellikler, az ışık',
-          'Oval, traits as found, low light',
+          'Canlı kamera: yüzünü okur',
+          'Live camera: reads your face',
         ),
         () => Navigator.of(context).push(scanRoute(onSaved: _sayProfile)),
+      ),
+      (
+        t('Yüz tarama: örnek', 'Face scan: sample'),
+        t(
+          'Yüz gerekmez: özellikler sırayla, az ışık',
+          'No face needed: traits one by one, low light',
+        ),
+        _openSampleScan,
       ),
       (
         t('Yüzünü kur', 'Build your face'),
@@ -237,6 +246,21 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
 
   void _openScanResult() => Navigator.of(context)
       .push(resultRoute(mockFaceProfile, onSaved: _sayProfile));
+
+  /// The scan screen on sample progress, to look at it with no face in
+  /// front of the camera; then the result, or the builder, in its place.
+  void _openSampleScan() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => SampleScan(
+          onDone: (profile) => Navigator.of(routeContext)
+              .pushReplacement(resultRoute(profile, onSaved: _sayProfile)),
+          onPickMyself: (found) => Navigator.of(routeContext)
+              .pushReplacement(builderRoute(found, onSaved: _sayProfile)),
+        ),
+      ),
+    );
+  }
 
   /// "Devam et" at the end of the menu's face pages: the menu keeps no
   /// face, so it says the one the user went on with.
@@ -347,7 +371,7 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
   }
 
   /// The first screen, as on a fresh install or after "Tüm verilerimi
-  /// sil": "Kamerayı aç" runs the sample scan, "Kamerasız devam et" opens
+  /// sil": "Kamerayı aç" runs the live scan, "Kamerasız devam et" opens
   /// "Yüzünü kur" to pick the traits by hand.
   void _openWelcome() {
     Navigator.of(context).push(

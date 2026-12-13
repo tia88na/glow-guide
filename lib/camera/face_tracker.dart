@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart';
 import 'package:mediapipe_face_mesh/mediapipe_face_mesh.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'skin_sample.dart';
+
 /// Where the front camera and the face mesh are.
 enum FaceTrackerStatus {
   /// Nothing is open: no screen needs the camera, or the app is in the
@@ -39,9 +41,13 @@ enum FaceTrackerStatus {
 /// flipped or scaled.
 @immutable
 class FaceFrame {
-  const FaceFrame(this.points);
+  const FaceFrame(this.points, this.imageSize);
 
   final List<Offset> points;
+
+  /// The upright picture's size in pixels; multiply points by it before
+  /// measuring.
+  final Size imageSize;
 }
 
 /// The front camera and the face mesh, shared by every live view.
@@ -79,6 +85,13 @@ class FaceTracker extends ChangeNotifier with WidgetsBindingObserver {
   /// repaint from this alone, so the widgets around them do not rebuild at
   /// the camera's frame rate.
   final ValueNotifier<FaceFrame?> face = ValueNotifier<FaceFrame?>(null);
+
+  /// Average colours of the cheeks and forehead, about once a second while
+  /// a face is found; null until the first, and again once the camera
+  /// closes.
+  final ValueNotifier<SkinSample?> skin = ValueNotifier<SkinSample?>(null);
+
+  DateTime _lastSample = DateTime.fromMillisecondsSinceEpoch(0);
 
   FaceMeshIsolatePipeline? _pipeline;
   Future<void>? _starting;
@@ -232,6 +245,7 @@ class FaceTracker extends ChangeNotifier with WidgetsBindingObserver {
     final controller = _controller;
     _controller = null;
     face.value = null;
+    skin.value = null;
     if (_status == FaceTrackerStatus.running ||
         _status == FaceTrackerStatus.starting) {
       _setStatus(FaceTrackerStatus.idle);
@@ -251,6 +265,22 @@ class FaceTracker extends ChangeNotifier with WidgetsBindingObserver {
     final pipeline = _pipeline;
     final controller = _controller;
     if (pipeline == null || controller == null) return;
+    final rotation = _rotation(controller);
+
+    // The buffer is only valid in here, and this frame's landmarks come
+    // later: the skin is read at the last frame's, which the face has
+    // barely moved from.
+    final last = face.value;
+    final now = DateTime.now();
+    if (last != null && now.difference(_lastSample).inMilliseconds >= 1000) {
+      _lastSample = now;
+      try {
+        skin.value = _sampleSkin(image, last, rotation, _mirrorResults);
+      } catch (_) {
+        // A buffer we can't read: try again next second.
+      }
+    }
+
     // One frame at a time: a frame waiting behind another makes the guide
     // lag behind the face.
     if (_busy || pipeline.isBusy) return;
@@ -264,9 +294,13 @@ class FaceTracker extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (frame == null) return;
 
+    final upright = rotation % 180 == 0
+        ? Size(image.width.toDouble(), image.height.toDouble())
+        : Size(image.height.toDouble(), image.width.toDouble());
+
     _busy = true;
     pipeline
-        .process(frame, rotationDegrees: _rotation(controller))
+        .process(frame, rotationDegrees: rotation)
         .then((result) {
           if (_controller != controller) return;
           final mesh = result.meshResult;
@@ -278,7 +312,7 @@ class FaceTracker extends ChangeNotifier with WidgetsBindingObserver {
                       _mirrorResults ? 1 - landmark.x : landmark.x,
                       landmark.y,
                     ),
-                ]);
+                ], upright);
         })
         .catchError((Object _) {
           // A frame the model could not read: wait for the next one.
@@ -355,11 +389,173 @@ class FaceTracker extends ChangeNotifier with WidgetsBindingObserver {
         bytesPerPixel: plane.bytesPerPixel,
       );
 
+  /// The landmarks the cheeks are read round, two on each side.
+  static const _cheekPoints = [50, 280, 123, 352];
+
+  /// The landmark the forehead is read round.
+  static const _foreheadPoint = 151;
+
+  /// How far a patch reaches past its landmark on each side: 5 by 5
+  /// pixels.
+  static const _patchReach = 2;
+
+  /// The skin's colours in [image] under [face], a face found in an earlier
+  /// frame: a 5 by 5 pixel patch round each cheek landmark and the forehead
+  /// one. [rotation] and [mirrored] are how the face's points were turned
+  /// upright and mirrored from the buffer.
+  static SkinSample _sampleSkin(
+    CameraImage image,
+    FaceFrame face,
+    int rotation,
+    bool mirrored,
+  ) {
+    final cheeks = _Patch();
+    final forehead = _Patch();
+    void read(_Patch patch, int landmark) {
+      final centre = _toBuffer(
+        face.points[landmark],
+        image.width,
+        image.height,
+        rotation,
+        mirrored,
+      );
+      for (var dy = -_patchReach; dy <= _patchReach; dy++) {
+        for (var dx = -_patchReach; dx <= _patchReach; dx++) {
+          patch.add(
+            _rgbAt(
+              image,
+              (centre.x + dx).clamp(0, image.width - 1),
+              (centre.y + dy).clamp(0, image.height - 1),
+            ),
+          );
+        }
+      }
+    }
+
+    for (final landmark in _cheekPoints) {
+      read(cheeks, landmark);
+    }
+    read(forehead, _foreheadPoint);
+
+    final pixels = cheeks.pixels + forehead.pixels;
+    return SkinSample(
+      cheek: cheeks.colour,
+      forehead: forehead.colour,
+      brightness: (cheeks.luma + forehead.luma) / pixels,
+      shine: (cheeks.shiny + forehead.shiny) / pixels,
+      cheekShine: cheeks.shine,
+      foreheadShine: forehead.shine,
+    );
+  }
+
+  /// [p]: an upright, display-mirrored, normalised landmark. Returns the
+  /// pixel in the camera buffer of [width] × [height] (sensor orientation).
+  ///
+  /// [rotation] is the clockwise turn that makes the buffer upright. The
+  /// cases are the face mesh's own way from its upright picture back to the
+  /// buffer: `MapRotatedToRaw` in the package's native code.
+  static ({int x, int y}) _toBuffer(
+    Offset p,
+    int width,
+    int height,
+    int rotation,
+    bool mirrored,
+  ) {
+    final u = mirrored ? 1 - p.dx : p.dx;
+    final v = p.dy;
+    final quarter = rotation % 180 != 0;
+    final uprightW = quarter ? height : width;
+    final uprightH = quarter ? width : height;
+    final ux = (u * uprightW).floor().clamp(0, uprightW - 1);
+    final uy = (v * uprightH).floor().clamp(0, uprightH - 1);
+    return switch (rotation) {
+      90 => (x: uy, y: height - 1 - ux),
+      180 => (x: width - 1 - ux, y: height - 1 - uy),
+      270 => (x: width - 1 - uy, y: ux),
+      _ => (x: ux, y: uy),
+    };
+  }
+
+  /// RGB of the pixel at ([px], [py]) in the camera buffer.
+  static (int, int, int) _rgbAt(CameraImage image, int px, int py) {
+    final planes = image.planes;
+    if (Platform.isIOS) {
+      final p = planes[0]; // BGRA
+      final i = py * p.bytesPerRow + px * 4;
+      return (p.bytes[i + 2], p.bytes[i + 1], p.bytes[i]);
+    }
+    final yPlane = planes[0];
+    final luma = yPlane.bytes[py * yPlane.bytesPerRow + px];
+    int u, v;
+    if (planes.length == 1) {
+      // NV21 in one buffer: the Y rows, then rows of interleaved V,U at
+      // half size.
+      final row = yPlane.bytesPerRow;
+      final i = row * image.height + (py ~/ 2) * row + (px ~/ 2) * 2;
+      v = yPlane.bytes[i];
+      u = yPlane.bytes[i + 1];
+    } else if (planes.length == 2) {
+      final vu = planes[1]; // interleaved V,U
+      final i = (py ~/ 2) * vu.bytesPerRow + (px ~/ 2) * 2;
+      v = vu.bytes[i];
+      u = vu.bytes[i + 1];
+    } else {
+      final up = planes[1];
+      final vp = planes[2];
+      u = up.bytes[
+          (py ~/ 2) * up.bytesPerRow + (px ~/ 2) * (up.bytesPerPixel ?? 1)];
+      v = vp.bytes[
+          (py ~/ 2) * vp.bytesPerRow + (px ~/ 2) * (vp.bytesPerPixel ?? 1)];
+    }
+    // BT.601, full range (Android camera frames).
+    int c(double x) => x.round().clamp(0, 255);
+    return (
+      c(luma + 1.402 * (v - 128)),
+      c(luma - 0.344136 * (u - 128) - 0.714136 * (v - 128)),
+      c(luma + 1.772 * (u - 128)),
+    );
+  }
+
   void _setStatus(FaceTrackerStatus status) {
     if (_status == status) return;
     _status = status;
     notifyListeners();
   }
+}
+
+/// What one part of the face adds up to, pixel by pixel.
+class _Patch {
+  int pixels = 0;
+  int shiny = 0;
+  double luma = 0;
+  int _red = 0;
+  int _green = 0;
+  int _blue = 0;
+
+  /// A luma over this counts as shine.
+  static const _shineLuma = 235;
+
+  void add((int, int, int) rgb) {
+    final (red, green, blue) = rgb;
+    final value = 0.299 * red + 0.587 * green + 0.114 * blue;
+    pixels++;
+    luma += value;
+    if (value > _shineLuma) shiny++;
+    _red += red;
+    _green += green;
+    _blue += blue;
+  }
+
+  /// The average colour.
+  Color get colour => Color.fromARGB(
+        255,
+        (_red / pixels).round(),
+        (_green / pixels).round(),
+        (_blue / pixels).round(),
+      );
+
+  /// The share of the pixels that shine.
+  double get shine => shiny / pixels;
 }
 
 /// Builds the pipeline inside the worker isolate. Top level, as
