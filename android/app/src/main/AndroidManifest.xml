@@ -1,9 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- What the app keeps stays on this phone, as the privacy page says:
+         no cloud backup, and no device-to-device transfer either. On
+         Android 12 and higher, allowBackup="false" alone does not stop
+         the transfers on every phone; data_extraction_rules.xml does. -->
     <application
         android:label="glow_guide"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"
