@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../camera/scan_live_view.dart';
+import '../../camera/face_guide_live_view.dart';
 import '../../models/look.dart';
 import '../data/face_scan_progress.dart';
 import '../data/labels.dart';
@@ -234,7 +235,7 @@ class _ScreenCatalogPageState extends State<ScreenCatalogPage> {
           final s = GlowStrings.of(routeContext);
           return ScanResultScreen(
             profile: mockFaceProfile,
-            onRescan: () => _say(s.cameraNotConnected),
+            onRescan: () => Navigator.of(routeContext).push(_rescanRoute()),
             onContinue: (profile) {
               Navigator.of(routeContext).pop();
               _say(
@@ -557,8 +558,7 @@ void _openSettings(
           builder: (routeContext) => ScanResultScreen(
             profile: face.value,
             mode: ScanResultMode.saved,
-            onRescan: () =>
-                say(GlowStrings.of(routeContext).cameraNotConnected),
+            onRescan: () => Navigator.of(routeContext).push(_rescanRoute()),
             onContinue: (profile) {
               face.value = profile;
               Navigator.of(routeContext).pop();
@@ -594,11 +594,38 @@ void _openSettings(
           language: language.value,
           appVersion: _appVersion,
           onOpenProfile: openProfile,
-          onRescan: () => say(GlowStrings.of(context).cameraNotConnected),
+          onRescan: () => navigator.push(_rescanRoute()),
           onOpenLanguage: openLanguage,
           onOpenData: openData,
         ),
       ),
+    ),
+  );
+}
+
+/// The live face scan opened from a screen past the welcome: once it is
+/// done, or at "Kendim seçeyim", it closes and leaves the screen under it.
+Route<void> _rescanRoute() {
+  return MaterialPageRoute<void>(
+    builder: (routeContext) => _SampleScan(
+      onDone: (_) => Navigator.of(routeContext).pop(),
+      onPickMyself: (_) => Navigator.of(routeContext).pop(),
+    ),
+  );
+}
+
+/// "Yüzümde dene" in the face guide: the live camera with the guide's
+/// contour, blush and highlight for [shape] on the user's own face.
+Route<void> _tryOnRoute(FaceShape shape) {
+  return MaterialPageRoute<void>(
+    builder: (routeContext) => Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(GlowStrings.of(routeContext).guide.tryOnFace),
+      ),
+      body: FaceGuideLiveView(shape: shape),
     ),
   );
 }
@@ -1227,7 +1254,8 @@ class _MainTabsState extends State<_MainTabs> {
               products: products,
               initialTopic: _guideTopic,
               onTopicChanged: (topic) => _guideTopic = topic,
-              onTryOnFace: () => widget.say(s.cameraNotConnected),
+              onTryOnFace: () => Navigator.of(context)
+                  .push(_tryOnRoute(mockFaceProfile.faceShape)),
               onPractice: (look) => _practice(context, look),
               onAddProduct: (category) =>
                   _addProduct(context, category: category),
@@ -1240,7 +1268,7 @@ class _MainTabsState extends State<_MainTabs> {
               products: products,
               progress: progress,
               saved: _savedIn(s.language),
-              onScan: () => widget.say(s.cameraNotConnected),
+              onScan: () => Navigator.of(context).push(_rescanRoute()),
               onAddProduct: () => _addProduct(context),
               onContinue: () => _continue(context),
               onOpenLook: _openLook,

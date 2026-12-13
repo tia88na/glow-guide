@@ -82,11 +82,13 @@ abstract final class FaceIndex {
   static const leftCheek = 280;
   static const leftCheekOuter = 352;
 
-  /// Two face outline points at the temple.
-  static const rightTempleLow = 162;
-  static const rightTempleHigh = 21;
-  static const leftTempleLow = 389;
-  static const leftTempleHigh = 251;
+  /// The face's edge level with the eyes, where the face is widest.
+  static const rightFaceEdge = 234;
+  static const leftFaceEdge = 454;
+
+  /// The face outline at the temple, a little above the brow's tail.
+  static const rightTemple = 21;
+  static const leftTemple = 251;
 
   /// Two face outline points along the jaw.
   static const rightJawUpper = 172;
@@ -252,9 +254,9 @@ class LiveFace {
       ZoneId.underEyeRight =>
         _underEye(FaceIndex.rightEyeOuter, FaceIndex.rightEyeInner),
       ZoneId.templeLeft =>
-        _temple(FaceIndex.leftTempleLow, FaceIndex.leftTempleHigh),
+        _temple(FaceIndex.leftBrowUpper.first, FaceIndex.leftTemple),
       ZoneId.templeRight =>
-        _temple(FaceIndex.rightTempleLow, FaceIndex.rightTempleHigh),
+        _temple(FaceIndex.rightBrowUpper.first, FaceIndex.rightTemple),
       ZoneId.jawLeft => _jaw(FaceIndex.leftJawUpper, FaceIndex.leftJawLower),
       ZoneId.jawRight =>
         _jaw(FaceIndex.rightJawUpper, FaceIndex.rightJawLower),
@@ -265,14 +267,14 @@ class LiveFace {
       ZoneId.cheekLeft => ellipse(
           _cheek(FaceIndex.leftCheek, FaceIndex.leftCheekOuter),
           across,
-          0.85 * e,
-          0.5 * e,
+          0.75 * e,
+          0.45 * e,
         ),
       ZoneId.cheekRight => ellipse(
           _cheek(FaceIndex.rightCheek, FaceIndex.rightCheekOuter),
           across,
-          0.85 * e,
-          0.5 * e,
+          0.75 * e,
+          0.45 * e,
         ),
       ZoneId.cheekboneLeft =>
         _cheekbone(FaceIndex.leftCheek, FaceIndex.leftCheekOuter, 1),
@@ -319,10 +321,12 @@ class LiveFace {
     return polygon([outer, inner, tip]);
   }
 
-  Path _temple(int lowIndex, int highIndex) {
-    final edge = lerp(p(lowIndex), p(highIndex), 0.5);
-    final middle = edge + unit(centre - edge, -across) * (0.3 * eyeWidth);
-    return ellipse(middle, down, 0.6 * eyeWidth, 0.26 * eyeWidth);
+  /// Between the brow's tail and the face's edge, at the brow's height, as
+  /// the drawn face places it: on the temple, clear of the eye.
+  Path _temple(int browTailIndex, int edgeIndex) {
+    final middle = lerp(p(browTailIndex), p(edgeIndex), 0.6) -
+        down * (0.1 * eyeWidth);
+    return ellipse(middle, down, 0.55 * eyeWidth, 0.22 * eyeWidth);
   }
 
   Path _jaw(int upperIndex, int lowerIndex) {
@@ -352,8 +356,10 @@ class LiveFace {
         0.1 * eyeWidth,
       );
 
+  /// Out from the apple of the cheek towards the cheekbone, a little up:
+  /// where blush sits, clear of the nose.
   Offset _cheek(int appleIndex, int outerIndex) =>
-      lerp(p(appleIndex), p(outerIndex), 0.35);
+      lerp(p(appleIndex), p(outerIndex), 0.6) - down * (0.1 * eyeWidth);
 
   /// The highlight along the top of the cheekbone, above the blush and
   /// rising towards the temple. [side] is 1 for the person's left.
